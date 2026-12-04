@@ -234,6 +234,26 @@ body {
   animation: slideUp 0.4s cubic-bezier(0.16,1,0.3,1) forwards;
 }
 
+/* ========== BOTTOM SHEET ========== */
+@keyframes sheetUp {
+  from { transform: translateY(100%); }
+  to   { transform: translateY(0); }
+}
+.animate-sheet-up {
+  animation: sheetUp 0.34s cubic-bezier(0.16,1,0.3,1) both;
+}
+@keyframes backdropIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.animate-backdrop-in {
+  animation: backdropIn 0.2s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-sheet-up { animation-duration: 0.01ms; }
+  .animate-backdrop-in { animation-duration: 0.01ms; }
+}
+
 /* ========== PAGE ENTRANCE WAVE ========== */
 @keyframes waveExpand {
   0%   { clip-path: circle(0% at 50% 50%); }

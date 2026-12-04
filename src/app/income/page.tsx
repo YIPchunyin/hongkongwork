@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/AuthProvider';
-import QuickAddCards from '@/components/QuickAddCards';
+import QuickAddCards, { buildPatterns, patternKey, type PatternItem } from '@/components/QuickAddCards';
 import IncomeCharts from '@/components/IncomeCharts';
 // Simple in-memory fetch cache with deduplication
 const fetchCache = new Map<string, { data: any; timestamp: number }>();
@@ -28,6 +28,24 @@ function clearIncomeCache() {
   for (const key of fetchCache.keys()) {
     if (key.includes('/api/income?')) fetchCache.delete(key);
   }
+}
+
+// 本地日期（不要用 toISOString，香港早上 8 点前会算成前一天）
+function ymd(d: Date): string {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function todayStr(): string {
+  return ymd(new Date());
+}
+function daysAgoStr(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  return ymd(d);
+}
+function dateLabel(dateStr: string): string {
+  const d = new Date(dateStr + 'T00:00:00');
+  if (Number.isNaN(d.getTime())) return dateStr;
+  return (d.getMonth() + 1) + '月' + d.getDate() + '日 周' + '日一二三四五六'[d.getDay()];
 }
 
 
@@ -88,6 +106,14 @@ export default function IncomePage() {
   const [showCharts, setShowCharts] = useState(false);
   const [touchStart, setTouchStart] = useState<number | null>(null);
   const [touchEnd, setTouchEnd] = useState<number | null>(null);
+
+  // 新增收入底部弹层：默认展示模板，点「新类型」才显示表单
+  const [sheetView, setSheetView] = useState<'template' | 'form'>('template');
+  const [quickDate, setQuickDate] = useState('');
+  const [dayRecords, setDayRecords] = useState<IncomeItem[]>([]);
+  // 模板多选（一次补记几条）
+  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
+  const [quickBusy, setQuickBusy] = useState(false);
 
   const companyColor = (com: string) => {
     const colors: Record<string, string> = {
@@ -161,6 +187,42 @@ export default function IncomePage() {
   }, [year, month, page, industryFilter]);
 
   useEffect(() => { if (user) fetchIncomes(); }, [user, fetchIncomes]);
+
+  // 弹层打开时锁住背景滚动，Esc 关闭
+  useEffect(() => {
+    if (!showModal) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setShowModal(false); };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [showModal]);
+
+  // 选中日期当天的已有记录：标记「当天已记」+ 显示合计，补记旧日期的收入时不会重复记错
+  useEffect(() => {
+    if (!showModal || !quickDate) return;
+    const y = Number(quickDate.slice(0, 4));
+    const m = Number(quickDate.slice(5, 7));
+    const filterDay = (items: IncomeItem[]) => items.filter((i) => (i.date || '').slice(0, 10) === quickDate);
+    if (y === year && m === month) {
+      setDayRecords(filterDay(incomes));
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await cachedFetch('/api/income?year=' + y + '&month=' + m + '&page=1&limit=500');
+        if (cancelled) return;
+        setDayRecords(res && res.success ? filterDay(res.data.items) : []);
+      } catch {
+        if (!cancelled) setDayRecords([]);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [showModal, quickDate, incomes, year, month]);
   // Memoized calendar weeks
   const calendarWeeks = useMemo(() => {
     if (!month || !year || incomes.length === 0) return [];
@@ -181,9 +243,33 @@ export default function IncomePage() {
     return vals.length > 0 ? Math.max(...vals) : 0;
   }, [dailyTotalMap]);
 
+  const patterns = useMemo(() => buildPatterns(incomes), [incomes]);
+  const selectedPatterns = useMemo(
+    () => patterns.filter((p) => selectedKeys.has(patternKey(p))),
+    [patterns, selectedKeys]
+  );
+  const selectedTotal = selectedPatterns.reduce((sum, p) => sum + (p.amount || 0), 0);
+
+  const toggleSelect = (key: string) => {
+    setSelectedKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  const closeSheet = () => {
+    setShowModal(false);
+    setSelectedKeys(new Set());
+  };
+
   const openAdd = () => {
     setEditItem(null);
-    setFormDate(new Date().toISOString().slice(0, 10));
+    setSheetView('template');
+    setSelectedKeys(new Set());
+    setQuickDate(todayStr());
+    setFormDate(todayStr());
     setFormAmount('');
     setFormNote('');
     setFormShift('早班');
@@ -195,6 +281,8 @@ export default function IncomePage() {
 
   const openEdit = (item: IncomeItem) => {
     setEditItem(item);
+    setSheetView('form');
+    setSelectedKeys(new Set());
     setFormDate(item.date?.substring(0, 10) || '');
     setFormAmount(String(item.amount));
     setFormNote(item.note);
@@ -203,6 +291,12 @@ export default function IncomePage() {
     setFormIndustry(item.industry);
     setFormCompany(item.company);
     setShowModal(true);
+  };
+
+  // 从模板切到手动表单时，把选好的日期带过去
+  const switchToForm = () => {
+    setFormDate(quickDate || todayStr());
+    setSheetView('form');
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -234,10 +328,25 @@ export default function IncomePage() {
     finally { setSaving(false); }
   };
 
-  // 常用工作卡片：点一下就入账；勾选多张后一次提交（同一天打几份工）
+  const toQuickItem = (p: PatternItem) => ({
+    industry: p.industry, company: p.company, shift: p.shift,
+    hours: p.hours, amount: p.amount, note: '',
+  });
+
+  const handleAddOne = (p: PatternItem) => { void handleQuickAdd([toQuickItem(p)]); };
+
+  const submitSelected = async () => {
+    if (selectedPatterns.length === 0 || quickBusy) return;
+    setQuickBusy(true);
+    const ok = await handleQuickAdd(selectedPatterns.map(toQuickItem));
+    setQuickBusy(false);
+    if (ok) setSelectedKeys(new Set());
+  };
+
+  // 常用工作卡片：点一下就入账；勾选多张后一次提交（同一天打几份工 / 补记旧日期）
   const handleQuickAdd = async (items: any[]): Promise<boolean> => {
     if (items.length === 0) return false;
-    const date = formDate || new Date().toISOString().slice(0, 10);
+    const date = quickDate || todayStr();
     try {
       for (const it of items) {
         const res = await fetch('/api/income', {
@@ -259,9 +368,9 @@ export default function IncomePage() {
           return false;
         }
       }
-      // 新增成功后直接关掉「新增收入」界面
+      // 新增成功后直接关掉「新增收入」弹层
       setShowModal(false);
-      setToast(`已添加 ${items.length} 条收入`);
+      setToast(`已添加 ${items.length} 条 · ${dateLabel(date)}`);
       setTimeout(() => setToast(''), 2500);
       clearIncomeCache();
       fetchIncomes();
@@ -582,99 +691,209 @@ export default function IncomePage() {
         </button>
       ))}
 
-      {/* Add/Edit Modal */}
-      {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 md:p-4 bg-black/40" onClick={() => setShowModal(false)}>
-          <div className="rounded-2xl w-full max-w-md p-3 md:p-5 bg-white shadow-2xl overflow-y-auto" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center gap-1.5 mb-3 md:mb-5">
-              <div className="w-7 h-7 md:w-8 md:h-8 rounded-xl flex items-center justify-center shadow-md" style={{background: "linear-gradient(135deg, #10B981, #059669)"}}>
-                <svg className="w-3.5 h-3.5 md:w-4 md:h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}><path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
-              </div>
-              <h2 className="text-base md:text-lg font-bold text-gray-900">{editItem ? '编辑收入' : '✨ 新增收入'}</h2>
-            </div>
-            <form onSubmit={handleSave} className="space-y-2.5 md:space-y-4">
-              {/* 编辑已有记录时不显示快捷卡片，避免误新建 */}
-              {!editItem && <QuickAddCards incomes={incomes} onQuickAdd={handleQuickAdd} />}
+        </div>
+      </div>
+      {/* FAB（弹层打开时隐藏，免得挡住弹层右下角） */}
+      {!showModal && (
+        <button onClick={openAdd}
+          className="fixed bottom-20 md:bottom-6 right-4 z-50 w-12 h-12 text-white rounded-full hover:scale-110 active:scale-95 transition-all duration-300 flex items-center justify-center shadow-lg shadow-emerald-500/40" style={{background: "linear-gradient(135deg, #10B981, #059669)", boxShadow: "0 8px 32px rgba(16,185,129,0.3)"}}
+        >
+          <svg className="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+        </button>
+      )}
 
-              <div className="grid grid-cols-2 gap-2 md:gap-3">
-                <div>
-                  <label className="block text-xs md:text-sm font-medium text-gray-700 mb-0.5">班次</label>
-                  <select value={formShift} onChange={e => setFormShift(e.target.value)}
-                    className="w-full px-3 py-1.5 md:py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-green-500 outline-none">
-                    <option>早班</option>
-                    <option>晚班</option>
-                    <option>半工</option>
-                    <option>日班</option>
-                    <option>补贴</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs md:text-sm font-medium text-gray-700 mb-0.5">日期</label>
-                  <input type="date" value={formDate} onChange={e => setFormDate(e.target.value)}
-                    className="w-full px-3 py-1.5 md:py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none" required />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-2 md:gap-3">
-                <div>
-                  <label className="block text-xs md:text-sm font-medium text-gray-700 mb-0.5">金额 (HK$)</label>
-                  <input type="number" step="0.01" value={formAmount} onChange={e => setFormAmount(e.target.value)}
-                    className="w-full px-3 py-1.5 md:py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-green-500 outline-none" required />
-                </div>
-                <div>
-                  <label className="block text-xs md:text-sm font-medium text-gray-700 mb-0.5">工时 (小时)</label>
-                  <input type="number" step="0.5" value={formHours} onChange={e => setFormHours(e.target.value)}
-                    className="w-full px-3 py-1.5 md:py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-green-500 outline-none" />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-2 md:gap-3">
-                <div>
-                  <label className="block text-xs md:text-sm font-medium text-gray-700 mb-0.5">行业</label>
-                  <select value={formIndustry} onChange={e => setFormIndustry(e.target.value)}
-                    className="w-full px-3 py-1.5 md:py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-green-500 outline-none">
-                    <option>地盘</option>
-                    <option>酒楼</option>
-                    <option>补贴</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs md:text-sm font-medium text-gray-700 mb-0.5">公司</label>
-                  <select value={formCompany} onChange={e => setFormCompany(e.target.value)}
-                    className="w-full px-3 py-1.5 md:py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-green-500 outline-none">
-                    <option>国益</option>
-                    <option>煌府</option>
-                    <option>益哥</option>
-                  </select>
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs md:text-sm font-medium text-gray-700 mb-0.5">备注</label>
-                <input type="text" value={formNote} onChange={e => setFormNote(e.target.value)} placeholder="选填"
-                  className="w-full px-3 py-1.5 md:py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-green-500 outline-none" />
-              </div>
-              <div className="flex gap-2 md:gap-3 pt-1 md:pt-2">
-                <button type="submit" disabled={saving}
-                  className="flex-1 py-2 md:py-2.5 bg-green-600 text-white text-sm font-medium rounded-xl hover:bg-green-700 disabled:opacity-50 transition-colors">
-                  {saving ? '保存中...' : (editItem ? '保存修改' : '添加记录')}
-                </button>
-                <button type="button" onClick={() => setShowModal(false)}
-                  className="px-5 md:px-6 py-2 md:py-2.5 bg-gray-100 text-gray-700 text-sm font-medium rounded-xl hover:bg-gray-200 transition-colors">
-                  取消
+      {/* 新增 / 编辑：底部弹层（手机从下方滑出，桌面居中） */}
+      {showModal && (
+        <div
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-black/40 backdrop-blur-sm animate-backdrop-in sm:items-center"
+          onClick={closeSheet}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={editItem ? '编辑收入' : '新增收入'}
+            className="flex max-h-[72dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl animate-sheet-up sm:max-h-[80vh] sm:max-w-md sm:rounded-3xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* 顶部：拖动条 + 标题 + 两种模式切换 */}
+            <div className="flex-shrink-0 border-b border-gray-100 bg-white/95 px-4 pb-3 pt-2 backdrop-blur">
+              <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-gray-200 sm:hidden" />
+              <div className="flex items-center justify-between">
+                <h2 className="flex items-center gap-1.5 text-base font-bold text-gray-900">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-xl shadow-md" style={{ background: 'linear-gradient(135deg, #10B981, #059669)' }}>
+                    <svg className="h-3.5 w-3.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}><path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
+                  </span>
+                  {editItem ? '编辑收入' : '新增收入'}
+                </h2>
+                <button type="button" onClick={closeSheet} aria-label="关闭"
+                  className="rounded-xl p-2 text-gray-400 transition-colors hover:bg-gray-100">
+                  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
                 </button>
               </div>
-            </form>
+
+              {!editItem && (
+                <div className="mt-3 grid grid-cols-2 gap-1 rounded-xl bg-gray-100 p-1">
+                  <button type="button" onClick={() => setSheetView('template')}
+                    className={'rounded-lg py-2 text-sm font-medium transition-all active:scale-[0.98] ' + (sheetView === 'template' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500')}>
+                    📋 模板补记
+                  </button>
+                  <button type="button" onClick={switchToForm}
+                    className={'rounded-lg py-2 text-sm font-medium transition-all active:scale-[0.98] ' + (sheetView === 'form' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500')}>
+                    ✏️ 新类型
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* 内容 */}
+            <div className="min-h-0 flex-1 overflow-hidden">
+              {!editItem && sheetView === 'template' ? (
+                <div className="flex min-h-0 flex-col">
+                  <div className="flex-shrink-0 px-4 pt-3">
+                    <div className="flex items-center justify-between">
+                      <label htmlFor="quick-date" className="text-xs font-semibold text-gray-600">记到哪一天</label>
+                      <span className="text-[11px] text-gray-400">
+                        {dayRecords.length > 0
+                          ? '当天已记 ' + dayRecords.length + ' 笔 · HK$ ' + dayRecords.reduce((sum, i) => sum + i.amount, 0).toFixed(0)
+                          : '当天还没记录'}
+                      </span>
+                    </div>
+
+                    <div className="mt-2 flex items-center gap-2">
+                      <input id="quick-date" type="date" value={quickDate} onChange={(e) => setQuickDate(e.target.value)}
+                        className="min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-green-500 focus:ring-2 focus:ring-green-500" />
+                      <span className="whitespace-nowrap rounded-lg bg-gray-50 px-2 py-1.5 text-[11px] font-medium text-gray-500">
+                        {dateLabel(quickDate)}
+                      </span>
+                    </div>
+
+                    <div className="mt-2 grid grid-cols-3 gap-1.5">
+                      {[{ n: 0, label: '今天' }, { n: 1, label: '昨天' }, { n: 2, label: '前天' }].map(({ n, label }) => {
+                        const d = daysAgoStr(n);
+                        const active = quickDate === d;
+                        return (
+                          <button key={label} type="button" onClick={() => setQuickDate(d)}
+                            className={'rounded-lg border py-2 text-xs font-medium transition-colors ' + (active ? 'border-green-500 bg-green-50 text-green-700' : 'border-gray-200 text-gray-600 hover:bg-gray-50')}>
+                            {label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4">
+                    <QuickAddCards
+                      patterns={patterns}
+                      dayRecords={dayRecords}
+                      selected={selectedKeys}
+                      onToggle={toggleSelect}
+                      onAddOne={handleAddOne}
+                      busy={quickBusy}
+                    />
+                  </div>
+
+                  {/* 底部固定操作栏：高度不变，按钮够大 */}
+                  <div className="mt-[5px] flex-shrink-0 border-t border-gray-100 bg-white/95 px-4 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-[11px] text-gray-400">
+                          {selectedPatterns.length > 0 ? '已选 ' + selectedPatterns.length + ' 条' : '点卡片直接入账'}
+                        </p>
+                        <p className="text-base font-bold text-gray-900">
+                          {selectedPatterns.length > 0 ? 'HK$ ' + selectedTotal.toFixed(0) : '勾选可批量补记'}
+                        </p>
+                      </div>
+                      <div className="flex flex-shrink-0 items-center gap-1">
+                        {selectedPatterns.length > 0 && (
+                          <button type="button" onClick={() => setSelectedKeys(new Set())}
+                            className="rounded-xl px-3 py-3 text-xs text-gray-400 transition-colors hover:text-gray-600">
+                            取消
+                          </button>
+                        )}
+                        <button type="button" disabled={selectedPatterns.length === 0 || quickBusy}
+                          onClick={() => void submitSelected()}
+                          className="rounded-xl bg-gray-900 px-7 py-3.5 text-sm font-bold text-white transition-colors disabled:bg-gray-100 disabled:text-gray-400">
+                          {quickBusy ? '添加中…' : selectedPatterns.length > 0 ? '提交 ' + selectedPatterns.length + ' 条' : '提交'}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={handleSave} className="h-full space-y-2.5 overflow-y-auto overscroll-contain px-4 pb-5 pt-3">
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-gray-600">班次</label>
+                      <select value={formShift} onChange={e => setFormShift(e.target.value)}
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-green-500">
+                        <option>早班</option>
+                        <option>晚班</option>
+                        <option>半工</option>
+                        <option>日班</option>
+                        <option>补贴</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-gray-600">日期</label>
+                      <input type="date" value={formDate} onChange={e => setFormDate(e.target.value)}
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-green-500 focus:ring-2 focus:ring-green-500" required />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-gray-600">金额 (HK$)</label>
+                      <input type="number" step="0.01" inputMode="decimal" value={formAmount} onChange={e => setFormAmount(e.target.value)}
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-green-500" required />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-gray-600">工时 (小时)</label>
+                      <input type="number" step="0.5" inputMode="decimal" value={formHours} onChange={e => setFormHours(e.target.value)}
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-green-500" />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-gray-600">行业</label>
+                      <select value={formIndustry} onChange={e => setFormIndustry(e.target.value)}
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-green-500">
+                        <option>地盘</option>
+                        <option>酒楼</option>
+                        <option>补贴</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-gray-600">公司</label>
+                      <select value={formCompany} onChange={e => setFormCompany(e.target.value)}
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-green-500">
+                        <option>国益</option>
+                        <option>煌府</option>
+                        <option>益哥</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-gray-600">备注</label>
+                    <input type="text" value={formNote} onChange={e => setFormNote(e.target.value)} placeholder="选填"
+                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-green-500" />
+                  </div>
+                  <div className="flex gap-2 pt-1">
+                    <button type="submit" disabled={saving}
+                      className="flex-1 rounded-xl bg-green-600 py-2.5 text-sm font-medium text-white transition-colors hover:bg-green-700 disabled:opacity-50">
+                      {saving ? '保存中...' : (editItem ? '保存修改' : '添加记录')}
+                    </button>
+                    <button type="button" onClick={closeSheet}
+                      className="rounded-xl bg-gray-100 px-5 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-200">
+                      取消
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
           </div>
         </div>
       )}
-        </div>
-      </div>
-      {/* FAB */}
-      <button onClick={openAdd}
-        className="fixed bottom-20 md:bottom-6 right-4 z-50 w-12 h-12 text-white rounded-full hover:scale-110 active:scale-95 transition-all duration-300 flex items-center justify-center shadow-lg shadow-emerald-500/40" style={{background: "linear-gradient(135deg, #10B981, #059669)", boxShadow: "0 8px 32px rgba(16,185,129,0.3)"}}
-      >
-        <svg className="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-        </svg>
-      </button>
 
       {toast && (
         <div className="fixed left-1/2 -translate-x-1/2 bottom-24 md:bottom-10 z-[60] px-4 py-2 rounded-full bg-gray-900 text-white text-xs shadow-lg">
