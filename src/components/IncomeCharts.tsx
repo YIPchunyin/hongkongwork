@@ -70,8 +70,8 @@ export default function IncomeCharts({ incomes, stats, year, month, industryFilt
     // 工数：一工 = 1，半工 = 0.5；补贴不算工
     const workUnits = (shift: string) => (shift === '半工' ? 0.5 : shift === '补贴' ? 0 : 1);
 
-    type Bucket = { income: number; shifts: number; days: Set<string>; count: number };
-    const makeBucket = (): Bucket => ({ income: 0, shifts: 0, days: new Set<string>(), count: 0 });
+    type Bucket = { income: number; shifts: number; hours: number; count: number };
+    const makeBucket = (): Bucket => ({ income: 0, shifts: 0, hours: 0, count: 0 });
 
     const first = makeBucket();
     const second = makeBucket();
@@ -85,14 +85,14 @@ export default function IncomeCharts({ incomes, stats, year, month, industryFilt
       const bucket = dayNum <= HALF_END ? first : second;
       bucket.income += i.amount || 0;
       bucket.shifts += workUnits(i.shift || '');
-      bucket.days.add(dayKey);
+      bucket.hours += i.hours || 0;
       bucket.count += 1;
     });
 
     const summarize = (b: Bucket) => ({
       income: b.income,
       shifts: b.shifts,
-      days: b.days.size,
+      hours: b.hours,
       count: b.count,
     });
 
@@ -106,7 +106,7 @@ export default function IncomeCharts({ incomes, stats, year, month, industryFilt
       total: {
         income: first.income + second.income,
         shifts: first.shifts + second.shifts,
-        days: first.days.size + second.days.size,
+        hours: first.hours + second.hours,
         count: first.count + second.count,
       },
     };
@@ -259,7 +259,7 @@ export default function IncomeCharts({ incomes, stats, year, month, industryFilt
                 <th className="text-left font-medium px-3 py-1.5">时段</th>
                 <th className="text-right font-medium px-2 py-1.5">收入</th>
                 <th className="text-right font-medium px-2 py-1.5">工数</th>
-                <th className="text-right font-medium px-3 py-1.5">天数</th>
+                <th className="text-right font-medium px-3 py-1.5">工时</th>
               </tr>
             </thead>
             <tbody>
@@ -276,13 +276,12 @@ export default function IncomeCharts({ incomes, stats, year, month, industryFilt
                     $ {h.income.toFixed(0)}
                   </td>
                   <td className="px-2 py-2 text-right text-xs text-gray-500">{fmtUnits(h.shifts)}</td>
-                  <td className="px-3 py-2 text-right text-xs text-gray-500">{h.days} 天</td>
+                  <td className="px-3 py-2 text-right text-xs text-gray-500">{h.hours.toFixed(1)}h</td>
                 </tr>
               ))}
               <tr className="border-t border-gray-100 bg-gray-50/70">
                 <td className="px-3 py-2">
                   <span className="text-xs font-semibold text-gray-500">合计</span>
-                  <span className="text-[10px] text-gray-400 ml-1">整月 {halfMonth.daysInMonth} 天</span>
                 </td>
                 <td className="px-2 py-2 text-right text-sm font-black text-gray-800">
                   $ {halfMonth.total.income.toFixed(0)}
@@ -291,7 +290,7 @@ export default function IncomeCharts({ incomes, stats, year, month, industryFilt
                   {fmtUnits(halfMonth.total.shifts)}
                 </td>
                 <td className="px-3 py-2 text-right text-xs font-semibold text-gray-600">
-                  {halfMonth.total.days} 天
+                  {halfMonth.total.hours.toFixed(1)}h
                 </td>
               </tr>
             </tbody>
