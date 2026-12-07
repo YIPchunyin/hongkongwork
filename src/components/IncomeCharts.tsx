@@ -67,8 +67,14 @@ export default function IncomeCharts({ incomes, stats, year, month, industryFilt
     const daysInMonth = new Date(year, month, 0).getDate();
     const HALF_END = 15;
 
-    // 工数：一工 = 1，半工 = 0.5；补贴不算工
-    const workUnits = (shift: string) => (shift === '半工' ? 0.5 : shift === '补贴' ? 0 : 1);
+    // 工数：一工 = 1，半工 = 0.5，补贴不算工
+    // 班次选「半工」或实际只做了半日（工时 < 6 小时）都算 0.5 工
+    const workUnits = (shift: string, hours: number) => {
+      if (shift === '补贴') return 0;
+      if (shift === '半工') return 0.5;
+      if (hours > 0 && hours < 6) return 0.5;
+      return 1;
+    };
 
     type Bucket = { income: number; shifts: number; hours: number; count: number };
     const makeBucket = (): Bucket => ({ income: 0, shifts: 0, hours: 0, count: 0 });
@@ -84,7 +90,7 @@ export default function IncomeCharts({ incomes, stats, year, month, industryFilt
       if (!Number.isFinite(dayNum)) return;
       const bucket = dayNum <= HALF_END ? first : second;
       bucket.income += i.amount || 0;
-      bucket.shifts += workUnits(i.shift || '');
+      bucket.shifts += workUnits(i.shift || '', i.hours || 0);
       bucket.hours += i.hours || 0;
       bucket.count += 1;
     });
