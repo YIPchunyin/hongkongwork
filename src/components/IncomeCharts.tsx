@@ -13,6 +13,9 @@ interface IncomeItem {
   company: string;
 }
 
+// 工数显示：整数不带小数，半工显示 0.5
+const fmtUnits = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1)) + ' 工';
+
 interface Stats {
   totalIncome: number;
   totalHours: number;
@@ -64,8 +67,11 @@ export default function IncomeCharts({ incomes, stats, year, month, industryFilt
     const daysInMonth = new Date(year, month, 0).getDate();
     const HALF_END = 15;
 
-    type Bucket = { income: number; hours: number; days: Set<string>; count: number };
-    const makeBucket = (): Bucket => ({ income: 0, hours: 0, days: new Set<string>(), count: 0 });
+    // 工数：一工 = 1，半工 = 0.5；补贴不算工
+    const workUnits = (shift: string) => (shift === '半工' ? 0.5 : shift === '补贴' ? 0 : 1);
+
+    type Bucket = { income: number; shifts: number; days: Set<string>; count: number };
+    const makeBucket = (): Bucket => ({ income: 0, shifts: 0, days: new Set<string>(), count: 0 });
 
     const first = makeBucket();
     const second = makeBucket();
@@ -78,14 +84,14 @@ export default function IncomeCharts({ incomes, stats, year, month, industryFilt
       if (!Number.isFinite(dayNum)) return;
       const bucket = dayNum <= HALF_END ? first : second;
       bucket.income += i.amount || 0;
-      bucket.hours += i.hours || 0;
+      bucket.shifts += workUnits(i.shift || '');
       bucket.days.add(dayKey);
       bucket.count += 1;
     });
 
     const summarize = (b: Bucket) => ({
       income: b.income,
-      hours: b.hours,
+      shifts: b.shifts,
       days: b.days.size,
       count: b.count,
     });
@@ -99,7 +105,7 @@ export default function IncomeCharts({ incomes, stats, year, month, industryFilt
       // 两个半月按日期天然不重叠，天数直接相加即可
       total: {
         income: first.income + second.income,
-        hours: first.hours + second.hours,
+        shifts: first.shifts + second.shifts,
         days: first.days.size + second.days.size,
         count: first.count + second.count,
       },
@@ -252,7 +258,7 @@ export default function IncomeCharts({ incomes, stats, year, month, industryFilt
               <tr className="text-[10px] text-gray-400 tracking-wider">
                 <th className="text-left font-medium px-3 py-1.5">时段</th>
                 <th className="text-right font-medium px-2 py-1.5">收入</th>
-                <th className="text-right font-medium px-2 py-1.5">工时</th>
+                <th className="text-right font-medium px-2 py-1.5">工数</th>
                 <th className="text-right font-medium px-3 py-1.5">天数</th>
               </tr>
             </thead>
@@ -269,7 +275,7 @@ export default function IncomeCharts({ incomes, stats, year, month, industryFilt
                   <td className="px-2 py-2 text-right text-sm font-bold" style={{ color: '#059669' }}>
                     $ {h.income.toFixed(0)}
                   </td>
-                  <td className="px-2 py-2 text-right text-xs text-gray-500">{h.hours.toFixed(1)}h</td>
+                  <td className="px-2 py-2 text-right text-xs text-gray-500">{fmtUnits(h.shifts)}</td>
                   <td className="px-3 py-2 text-right text-xs text-gray-500">{h.days} 天</td>
                 </tr>
               ))}
@@ -282,7 +288,7 @@ export default function IncomeCharts({ incomes, stats, year, month, industryFilt
                   $ {halfMonth.total.income.toFixed(0)}
                 </td>
                 <td className="px-2 py-2 text-right text-xs font-semibold text-gray-600">
-                  {halfMonth.total.hours.toFixed(1)}h
+                  {fmtUnits(halfMonth.total.shifts)}
                 </td>
                 <td className="px-3 py-2 text-right text-xs font-semibold text-gray-600">
                   {halfMonth.total.days} 天
