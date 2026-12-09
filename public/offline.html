@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-HK">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>随手HK - 离线中</title>
+    <style>
+      :root { color-scheme: light; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        font-family: system-ui, -apple-system, "PingFang HK", "Noto Sans SC", sans-serif;
+        background: linear-gradient(160deg, #eff6ff 0%, #f9fafb 45%, #ecfdf5 100%);
+        color: #111827;
+      }
+      .card {
+        width: 100%;
+        max-width: 340px;
+        text-align: center;
+        background: #fff;
+        border: 1px solid #eef0f4;
+        border-radius: 24px;
+        padding: 32px 24px;
+        box-shadow: 0 20px 45px rgba(15, 23, 42, 0.08);
+      }
+      .logo {
+        width: 64px;
+        height: 64px;
+        border-radius: 18px;
+        margin: 0 auto 18px;
+        background: linear-gradient(135deg, #2563eb, #7c3aed);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 800;
+        font-size: 24px;
+        color: #fff;
+        letter-spacing: 1px;
+      }
+      h1 { font-size: 18px; margin: 0 0 8px; }
+      p { margin: 0 0 20px; font-size: 13px; line-height: 1.7; color: #6b7280; }
+      button {
+        border: 0;
+        border-radius: 14px;
+        padding: 12px 22px;
+        font-size: 14px;
+        font-weight: 600;
+        color: #fff;
+        background: linear-gradient(135deg, #10b981, #059669);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="logo">HK</div>
+      <h1>现在没有网络</h1>
+      <p>随手HK 需要联网获取天气、汇率和港铁到站。检查一下网络后再试试。</p>
+      <button onclick="location.reload()">重新载入</button>
+    </div>
+  </body>
+</html>

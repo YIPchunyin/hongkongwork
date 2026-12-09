@@ -4,6 +4,7 @@ import "./globals.css";
 import Navbar from "@/components/Navbar";
 import MobileNav from "@/components/MobileNav";
 import { AuthProvider } from "@/components/AuthProvider";
+import PwaRegister from "@/components/PwaRegister";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -24,7 +25,7 @@ export const metadata: Metadata = {
       { url: "/favicon.svg", type: "image/svg+xml" },
     ],
     apple: [
-      { url: "/apple-icon.png", sizes: "180x180", type: "image/png" },
+      { url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
     ],
   },
   appleWebApp: {
@@ -52,6 +53,9 @@ export default function RootLayout({
     <html lang="zh-HK" suppressHydrationWarning className={'  h-full antialiased'}>
       <head>
         <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="mobile-web-app-capable" content="yes" />
+        <link rel="icon" href="/icons/icon-192.png" sizes="192x192" />
+        <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
         <meta name="format-detection" content="telephone=no" />
       </head>
       <body className="min-h-full flex flex-col bg-gray-50 text-gray-900 safe-area-inset">
@@ -63,6 +67,7 @@ export default function RootLayout({
           <div className="absolute top-2/3 left-1/2 w-64 h-64 bg-amber-200/10 rounded-full blur-3xl animate-float" style={{ animationDelay: '2s' }} />
         </div>
 
+        <PwaRegister />
         <AuthProvider>
           <div className="relative z-10 flex flex-col min-h-full">
             <Navbar />
