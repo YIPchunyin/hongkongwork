@@ -238,7 +238,7 @@ export async function buildStockDetail(code: string): Promise<StockDetail> {
     // 分红
     try {
       const d = await fund.dividend(lb);
-      dividends = (d.list || []).slice(0, 5).map((x) => ({
+      dividends = (d.list || []).slice(0, 5).map((x: any) => ({
         desc: x.desc || '',
         exDate: x.exDate || '',
         paymentDate: x.paymentDate || '',
@@ -270,7 +270,7 @@ export async function buildStockDetail(code: string): Promise<StockDetail> {
       if (report) {
         consensus = {
           periodText: report.periodText || '',
-          details: (report.details || []).slice(0, 10).map((x) => ({
+          details: (report.details || []).slice(0, 10).map((x: any) => ({
             name: x.name || '',
             actual: x.actual || '',
             estimate: x.estimate || '',

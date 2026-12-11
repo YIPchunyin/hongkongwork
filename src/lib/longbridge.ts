@@ -1,39 +1,23 @@
 /**
- * 长桥 OpenAPI 数据层（优先源）
- * SDK: longbridge（纯 JS，无原生依赖）
- * 凭据走环境变量：
- *   LONGBRIDGE_APP_KEY / LONGBRIDGE_APP_SECRET / LONGBRIDGE_ACCESS_TOKEN
- * 未配置时 isLongbridgeConfigured() 返回 false，调用方应回退到其它数据源。
+ * 长桥 OpenAPI 数据层（HTTP 客户端实现）。
+ * 凭据走环境变量：LONGBRIDGE_APP_KEY / LONGBRIDGE_APP_SECRET / LONGBRIDGE_ACCESS_TOKEN
+ * 未配置时 isLongbridgeConfigured() 返回 false，调用方回退到其它数据源。
  */
-import { Config, QuoteContext, FundamentalContext, Period, AdjustType, TradeSessions } from 'longbridge';
 import type { StockQuote } from './stockQuote';
 import type { Bar } from './quant';
+import {
+  isLongbridgeConfigured,
+  lbQuotes,
+  lbDailyBars,
+  lbDailyBarsByDate,
+  lbCompany,
+  lbValuation,
+  lbDividends,
+  lbForecastEps,
+  lbConsensus,
+} from './longbridgeHttp';
 
-const APP_KEY = process.env.LONGBRIDGE_APP_KEY || '';
-const APP_SECRET = process.env.LONGBRIDGE_APP_SECRET || '';
-const ACCESS_TOKEN = process.env.LONGBRIDGE_ACCESS_TOKEN || '';
-
-export function isLongbridgeConfigured(): boolean {
-  return Boolean(APP_KEY && APP_SECRET && ACCESS_TOKEN);
-}
-
-let ctx: QuoteContext | null = null;
-let fctx: FundamentalContext | null = null;
-
-function getContext(): QuoteContext {
-  if (!ctx) {
-    ctx = QuoteContext.new(Config.fromApikey(APP_KEY, APP_SECRET, ACCESS_TOKEN));
-  }
-  return ctx;
-}
-
-/** 基本面上下文（公司信息/估值/分红/分析师预期） */
-export function getFundamentalContext(): FundamentalContext {
-  if (!fctx) {
-    fctx = FundamentalContext.new(Config.fromApikey(APP_KEY, APP_SECRET, ACCESS_TOKEN));
-  }
-  return fctx;
-}
+export { isLongbridgeConfigured };
 
 /** 港股代码 '00700' -> 长桥代码 '700.HK' */
 export function toLbSymbol(code: string): string {
@@ -48,87 +32,167 @@ const RANGE_COUNT: Record<string, number> = {
   max: 4000,
 };
 
-const fmtDate = (d: Date): string => {
-  try {
-    // 港股日K的时间戳是 UTC，直接 toISOString 会少一天；按香港时区格式化
-    return new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Asia/Hong_Kong',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).format(d);
-  } catch {
-    return '';
-  }
+const fmtDate = (d: Date): string =>
+  d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+
+const num = (v: unknown): number | null => {
+  const n = typeof v === 'number' ? v : Number(v);
+  return Number.isFinite(n) ? n : null;
 };
 
-/**
- * 批量实时报价。
- * 失败时抛出异常，由调用方决定回退到其它数据源。
- */
+/** 批量实时报价 */
 export async function lbFetchQuotes(
   items: { symbol: string; code: string; name: string }[]
 ): Promise<StockQuote[]> {
   if (items.length === 0) return [];
-  const symbols = items.map((i) => toLbSymbol(i.code));
-  const quotes = await getContext().quote(symbols);
+  const quotes = await lbQuotes(items.map((i) => toLbSymbol(i.code)));
 
   const bySymbol = new Map(quotes.map((q) => [q.symbol, q]));
-  return items.map((item) => {
-    const q = bySymbol.get(toLbSymbol(item.code));
-    if (!q) return null;
-    const price = q.lastDone.toNumber();
-    const prevClose = q.prevClose.toNumber();
-    const change = price - prevClose;
-    const changePct = prevClose > 0 ? (change / prevClose) * 100 : 0;
-    return {
-      symbol: item.symbol,
-      code: item.code,
-      name: item.name,
-      price,
-      change,
-      changePct,
-      open: q.open.toNumber(),
-      high: q.high.toNumber(),
-      low: q.low.toNumber(),
-      prevClose,
-      volume: q.volume,
-      amount: q.turnover.toNumber(),
-      currency: 'HKD',
-    } as StockQuote;
-  }).filter((q): q is StockQuote => q !== null);
+  return items
+    .map((item) => {
+      const q = bySymbol.get(toLbSymbol(item.code));
+      if (!q) return null;
+      const price = num(q.last_done);
+      const prevClose = num(q.prev_close);
+      const change = price !== null && prevClose !== null ? price - prevClose : null;
+      const changePct =
+        change !== null && prevClose ? (change / prevClose) * 100 : null;
+      return {
+        symbol: item.symbol,
+        code: item.code,
+        name: item.name,
+        price,
+        change,
+        changePct,
+        open: num(q.open),
+        high: num(q.high),
+        low: num(q.low),
+        prevClose,
+        volume: num(q.volume),
+        amount: num(q.turnover),
+        currency: 'HKD',
+      } as StockQuote;
+    })
+    .filter((q): q is StockQuote => q !== null);
 }
 
-/**
- * 历史日K（前复权，取最近 N 根）。
- * 失败时抛出异常，由调用方回退。
- */
+/** 历史日K（前复权） */
 export async function lbFetchDailyBars(code: string, range: string): Promise<Bar[]> {
+  const symbol = toLbSymbol(code);
   const count = RANGE_COUNT[range] ?? RANGE_COUNT['2y'];
-  // 枚举数值来自 SDK：Period.Day=14，AdjustType.ForwardAdjust=1，TradeSessions.All=1
-  // （const enum 与 isolatedModules 冲突，直接用数值）
-  const candles = await getContext().candlesticks(
-    toLbSymbol(code),
-    14 as Period,
-    count,
-    1 as AdjustType,
-    1 as TradeSessions
-  );
 
-  return candles
-    .map((c) => {
-      const close = c.close.toNumber();
-      if (!Number.isFinite(close) || close <= 0) return null;
-      const bar: Bar = {
-        date: fmtDate(c.timestamp),
-        open: c.open.toNumber() || close,
-        close,
-        high: c.high.toNumber() || close,
-        low: c.low.toNumber() || close,
-        volume: c.volume,
-        adjClose: close, // ForwardAdjust 下 close 即前复权价
+  if (count <= 1000) {
+    return (await lbDailyBars(symbol, count)) as Bar[];
+  }
+
+  const start = new Date();
+  if (range === '5y') start.setFullYear(start.getFullYear() - 5);
+  else if (range === '10y') start.setFullYear(start.getFullYear() - 10);
+  else start.setTime(new Date('1990-01-01T00:00:00Z').getTime());
+
+  const bars = await lbDailyBarsByDate(symbol, fmtDate(start), fmtDate(new Date()));
+  return (bars as Bar[]).slice(-count);
+}
+
+interface ValuationMetric {
+  current: string | null;
+  high: string | null;
+  low: string | null;
+  median: string | null;
+  list: { value: string }[];
+}
+
+/** 兼容旧 SDK 的 FundamentalContext 形状 */
+export function getFundamentalContext() {
+  const metric = (raw: any): ValuationMetric => ({
+    current: raw?.current ?? null,
+    high: raw?.high ?? null,
+    low: raw?.low ?? null,
+    median: raw?.median ?? null,
+    list: (raw?.list || []).map((p: any) => ({ value: String(p?.value ?? p?.close ?? '') })),
+  });
+
+  return {
+    /** 公司信息 */
+    async company(symbol: string) {
+      const c = await lbCompany(symbol);
+      return {
+        name: c.name || '',
+        companyName: c.company_name || '',
+        category: c.market || '',
+        chairman: c.chairman || '',
+        manager: c.manager || '',
+        listingDate: c.listing_date || '',
+        website: c.website || '',
+        employees: c.employees || '',
       };
-      return bar;
-    })
-    .filter((b): b is Bar => b !== null);
+    },
+
+    /** 估值指标（pe / pb / dvd_yld 三次查询合并） */
+    async valuation(symbol: string) {
+      const [pe, pb, dvd] = await Promise.all([
+        lbValuation(symbol, 'pe').catch(() => ({})),
+        lbValuation(symbol, 'pb').catch(() => ({})),
+        lbValuation(symbol, 'dvd_yld').catch(() => ({})),
+      ]);
+      return {
+        metrics: {
+          pe: metric(pe?.metrics?.pe),
+          pb: metric(pb?.metrics?.pb),
+          dvdYld: metric(dvd?.metrics?.dvd_yld),
+        },
+      };
+    },
+
+    /** 分红历史 */
+    async dividend(symbol: string) {
+      const d = await lbDividends(symbol);
+      return {
+        list: (d.list || []).map((x: any) => ({
+          desc: x.desc || '',
+          exDate: x.ex_date || '',
+          paymentDate: x.payment_date || '',
+        })),
+      };
+    },
+
+    /** 分析师 EPS 预测 */
+    async forecastEps(symbol: string) {
+      const f = await lbForecastEps(symbol);
+      return {
+        items: (f.items || []).map((x: any) => {
+          // forecast_end_date 是 Unix 秒，0 表示没有
+          const endTs = Number(x.forecast_end_date);
+          return {
+            forecastEpsMedian: x.forecast_eps_median ?? null,
+            forecastEpsMean: x.forecast_eps_mean ?? null,
+            forecastEpsLowest: x.forecast_eps_lowest ?? null,
+            forecastEpsHighest: x.forecast_eps_highest ?? null,
+            institutionTotal: x.institution_total ?? 0,
+            institutionUp: x.institution_up ?? 0,
+            institutionDown: x.institution_down ?? 0,
+            forecastEndDate:
+              endTs > 0 ? new Date(endTs * 1000).toISOString().slice(0, 10) : '',
+          };
+        }),
+      };
+    },
+
+    /** 机构一致预期 */
+    async consensus(symbol: string) {
+      const c = await lbConsensus(symbol);
+      return {
+        currentIndex: 0,
+        list: (c.list || []).map((x: any) => ({
+          periodText: x.period_text || '',
+          details: (x.details || []).map((dd: any) => ({
+            name: dd.name || '',
+            actual: dd.actual || '',
+            estimate: dd.estimate || '',
+            compDesc: dd.comp_desc || dd.compDesc || '',
+          })),
+        })),
+      };
+    },
+  };
 }
