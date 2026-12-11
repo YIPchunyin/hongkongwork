@@ -176,18 +176,66 @@ export async function lbCompany(symbol: string): Promise<Record<string, string>>
   return lbRequest('/v1/quote/comp-overview', { query: { symbol } });
 }
 
+/** GET 接口 30 分钟内存缓存，减轻长桥压力 */
+const getCache = new Map<string, { at: number; data: any }>();
+
+async function lbCachedGet(path: string, query: Record<string, string>, ttlMs = 30 * 60 * 1000): Promise<any> {
+  const key = path + '?' + JSON.stringify(query);
+  const hit = getCache.get(key);
+  if (hit && Date.now() - hit.at < ttlMs) return hit.data;
+  const data = await lbRequest(path, { query });
+  getCache.set(key, { at: Date.now(), data });
+  return data;
+}
+
 export async function lbValuation(symbol: string, indicator: string): Promise<any> {
-  return lbRequest('/v1/quote/valuation', { query: { symbol, indicator } });
+  return lbCachedGet('/v1/quote/valuation', { symbol, indicator });
 }
 
 export async function lbDividends(symbol: string): Promise<any> {
-  return lbRequest('/v1/quote/dividends', { query: { symbol } });
+  return lbCachedGet('/v1/quote/dividends', { symbol });
 }
 
 export async function lbForecastEps(symbol: string): Promise<any> {
-  return lbRequest('/v1/quote/forecast-eps', { query: { symbol } });
+  return lbCachedGet('/v1/quote/forecast-eps', { symbol });
 }
 
 export async function lbConsensus(symbol: string): Promise<any> {
-  return lbRequest('/v1/quote/financial-consensus-detail', { query: { symbol } });
+  return lbCachedGet('/v1/quote/financial-consensus-detail', { symbol });
+}
+
+// ===== 盘口 / 资金 =====
+
+export async function lbDepth(symbol: string): Promise<any> {
+  return lbRequest('/v1/quote/depth', { method: 'POST', body: { symbol } });
+}
+
+export async function lbCapitalFlow(symbol: string): Promise<any> {
+  return lbRequest('/v1/quote/capital-flow', { method: 'POST', body: { symbol } });
+}
+
+// ===== 沽空 / 评级 / 股东 / 回购 / 公司行动 =====
+
+export async function lbShortPositions(symbol: string, count = 20): Promise<any> {
+  return lbCachedGet('/v1/quote/short-positions/hk', { symbol, count: String(count) });
+}
+
+export async function lbShortTrades(symbol: string, count = 20): Promise<any> {
+  return lbCachedGet('/v1/quote/short-trades/hk', { symbol, count: String(count) });
+}
+
+export async function lbInstitutionalRatings(symbol: string): Promise<any> {
+  return lbCachedGet('/v1/quote/ratings/institutional', { symbol });
+}
+
+export async function lbShareholders(symbol: string): Promise<any> {
+  return lbCachedGet('/v1/quote/shareholders', { symbol });
+}
+
+export async function lbBuybacks(symbol: string): Promise<any> {
+  return lbCachedGet('/v1/quote/buy-backs', { symbol });
+}
+
+export async function lbCompanyActs(symbol: string): Promise<any> {
+  return lbCachedGet('/v1/quote/company-act', { symbol });
 }

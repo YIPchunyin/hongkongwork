@@ -15,6 +15,14 @@ import {
   lbDividends,
   lbForecastEps,
   lbConsensus,
+  lbDepth,
+  lbCapitalFlow,
+  lbShortPositions,
+  lbShortTrades,
+  lbInstitutionalRatings,
+  lbShareholders,
+  lbBuybacks,
+  lbCompanyActs,
 } from './longbridgeHttp';
 
 export { isLongbridgeConfigured };
@@ -195,4 +203,157 @@ export function getFundamentalContext() {
       };
     },
   };
+}
+
+// ===== 详情页扩展数据（盘口 / 资金 / 沽空 / 评级 / 股东 / 回购 / 公司行动）=====
+
+export interface LbExtras {
+  depth: {
+    ask: { position: number; price: number | null; volume: number | null }[];
+    bid: { position: number; price: number | null; volume: number | null }[];
+  } | null;
+  capitalFlow: {
+    net: number | null; // 最近 20 分钟主力净流入合计
+    minutes: number;
+    lines: { inflow: number | null; time: string }[];
+  } | null;
+  shorts: {
+    positions: { date: string; amount: number | null; balance: number | null; rate: number | null }[];
+    trades: { date: string; amount: number | null; balance: number | null; rate: number | null }[];
+  } | null;
+  ratings: {
+    buy: number; over: number; hold: number; under: number; sell: number;
+    total: number; date: string;
+  } | null;
+  shareholders: {
+    name: string; ratio: number | null; change: number | null; reportDate: string; type: string;
+  }[];
+  buybacks: {
+    netTtm: number | null;
+    yieldTtm: string;
+    currency: string;
+    history: { year: string; net: number | null; yield_: string }[];
+  } | null;
+  companyActs: { desc: string; action: string; date: string }[];
+}
+
+const fmtSecDate = (ts: number): string => {
+  if (!ts || !Number.isFinite(ts)) return '';
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Hong_Kong',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+    }).format(new Date(ts * 1000));
+  } catch { return ''; }
+};
+
+/** 详情页扩展数据，全部接口并行拉取，单个失败不影响其它 */
+export async function lbExtras(symbol: string): Promise<LbExtras> {
+  const empty: LbExtras = {
+    depth: null, capitalFlow: null, shorts: null, ratings: null,
+    shareholders: [], buybacks: null, companyActs: [],
+  };
+  if (!isLongbridgeConfigured()) return empty;
+
+  const [depth, flow, pos, trades, ratings, holders, buybacks, acts] = await Promise.allSettled([
+    lbDepth(symbol), lbCapitalFlow(symbol),
+    lbShortPositions(symbol, 20), lbShortTrades(symbol, 20),
+    lbInstitutionalRatings(symbol), lbShareholders(symbol),
+    lbBuybacks(symbol), lbCompanyActs(symbol),
+  ]);
+
+  if (depth.status === 'fulfilled') {
+    const d = depth.value;
+    const mapSide = (side: any[]) =>
+      (side || []).slice(0, 5).map((x) => ({
+        position: Number(x.position) || 0,
+        price: num(x.price),
+        volume: num(x.volume),
+      }));
+    if (d.ask?.length || d.bid?.length) {
+      empty.depth = { ask: mapSide(d.ask), bid: mapSide(d.bid) };
+    }
+  }
+
+  if (flow.status === 'fulfilled') {
+    const lines = (flow.value?.capital_flow_lines || []) as any[];
+    if (lines.length) {
+      const last = lines.slice(-20);
+      empty.capitalFlow = {
+        minutes: last.length,
+        net: last.reduce((s, x) => s + (num(x.inflow) ?? 0), 0),
+        lines: last.slice(-8).map((x) => ({ inflow: num(x.inflow), time: fmtSecDate(Number(x.timestamp)) })),
+      };
+    }
+  }
+
+  if (pos.status === 'fulfilled' || trades.status === 'fulfilled') {
+    empty.shorts = {
+      positions:
+        pos.status === 'fulfilled'
+          ? (pos.value?.data || []).slice(-6).map((x: any) => ({
+              date: fmtSecDate(Number(x.timestamp)),
+              amount: num(x.amount), balance: num(x.balance), rate: num(x.rate),
+            }))
+          : [],
+      trades:
+        trades.status === 'fulfilled'
+          ? (trades.value?.data || []).slice(-6).map((x: any) => ({
+              date: fmtSecDate(Number(x.timestamp)),
+              amount: num(x.amount), balance: num(x.balance), rate: num(x.rate),
+            }))
+          : [],
+    };
+  }
+
+  if (ratings.status === 'fulfilled') {
+    const list = (ratings.value?.elist || []) as any[];
+    // elist 部分标的按时间升序返回，取最后一条（最新）
+    const latest = list[list.length - 1] || list[0];
+    if (latest) {
+      empty.ratings = {
+        buy: Number(latest.buy) || 0, over: Number(latest.over) || 0,
+        hold: Number(latest.hold) || 0, under: Number(latest.under) || 0,
+        sell: Number(latest.sell) || 0, total: Number(latest.total) || 0,
+        date: fmtSecDate(Number(latest.date)),
+      };
+    }
+  }
+
+  if (holders.status === 'fulfilled') {
+    empty.shareholders = (holders.value?.shareholder_list || [])
+      .slice(0, 5)
+      .map((x: any) => ({
+        name: x.shareholder_name || '',
+        ratio: num(x.percent_of_shares),
+        change: num(x.shares_changed),
+        reportDate: x.report_date || '',
+        type: x.institution_type || '',
+      }));
+  }
+
+  if (buybacks.status === 'fulfilled') {
+    const b = buybacks.value;
+    const rb = b?.recent_buybacks;
+    empty.buybacks = {
+      netTtm: num(rb?.net_buyback_ttm),
+      yieldTtm: rb?.net_buyback_yield_ttm || '',
+      currency: rb?.currency || 'HKD',
+      history: (b?.buyback_history || []).slice(0, 5).map((x: any) => ({
+        year: x.fiscal_year || '',
+        net: num(x.net_buyback),
+        yield_: x.net_buyback_yield || '',
+      })),
+    };
+  }
+
+  if (acts.status === 'fulfilled') {
+    empty.companyActs = (acts.value?.items || []).slice(0, 6).map((x: any) => ({
+      desc: x.act_desc || '',
+      action: x.action || x.act_type || '',
+      date: x.date_str || '',
+    }));
+  }
+
+  return empty;
 }

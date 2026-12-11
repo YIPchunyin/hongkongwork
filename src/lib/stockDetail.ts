@@ -7,7 +7,8 @@ import type { Bar } from './quant';
 import { fetchDailyBars } from './stockData';
 import { fetchIndicators } from './stockScreen';
 import { getScreen } from './screenCache';
-import { getFundamentalContext, isLongbridgeConfigured, toLbSymbol } from './longbridge';
+import { getFundamentalContext, isLongbridgeConfigured, lbExtras, toLbSymbol } from './longbridge';
+import type { LbExtras } from './longbridge';
 
 const num = (v: unknown): number | null => {
   const n = typeof v === 'number' ? v : Number(v);
@@ -60,6 +61,7 @@ export interface StockDetail {
     periodText: string;
     details: { name: string; actual: string; estimate: string; compDesc: string }[];
   } | null;
+  extras?: LbExtras;
   financials: {
     roe: number | null;
     profitYoY: number | null;
@@ -318,6 +320,14 @@ export async function buildStockDetail(code: string): Promise<StockDetail> {
     forecast,
   });
 
+  // 扩展数据：盘口 / 资金 / 沽空 / 评级 / 股东 / 回购 / 公司行动
+  let extras: LbExtras | undefined;
+  if (isLongbridgeConfigured()) {
+    try {
+      extras = await lbExtras(toLbSymbol(code));
+    } catch {}
+  }
+
   return {
     code,
     quote,
@@ -355,6 +365,7 @@ export async function buildStockDetail(code: string): Promise<StockDetail> {
         }
       : null,
     advice,
+    extras,
   };
 }
 

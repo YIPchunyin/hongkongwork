@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import type { LbExtras } from '@/lib/longbridge';
 
 interface Detail {
   code: string;
@@ -50,6 +51,7 @@ interface Detail {
     periodText: string;
     details: { name: string; actual: string; estimate: string; compDesc: string }[];
   } | null;
+  extras?: LbExtras;
   financials: {
     roe: number | null;
     profitYoY: number | null;
@@ -401,6 +403,171 @@ export default function StockDetailPage() {
                 <div key={i} className="flex justify-between text-[11px] text-gray-600 border-b border-gray-50 pb-1">
                   <span className="truncate">{d.desc}</span>
                   <span className="text-gray-400 flex-shrink-0 ml-2">除净 {d.exDate || '--'} · 派息 {d.paymentDate || '--'}</span>
+                </div>
+              ))}
+            </div>
+          </Card>
+        )}
+
+        {/* 盘口五档 */}
+        {data.extras?.depth && (data.extras.depth.ask.length > 0 || data.extras.depth.bid.length > 0) && (
+          <Card title="📊 盘口五档">
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                {[...data.extras.depth.ask].reverse().map((l) => (
+                  <div key={'a' + l.position} className="flex items-center justify-between rounded bg-red-50/50 px-1.5 py-1 text-[10px]">
+                    <span className="w-7 text-gray-400">卖{l.position || '--'}</span>
+                    <span className="font-bold" style={{ color: red }}>{fmt(l.price, 3)}</span>
+                    <span className="w-14 text-right text-gray-400">{fmtBig(l.volume)}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="space-y-1">
+                {data.extras.depth.bid.map((l) => (
+                  <div key={'b' + l.position} className="flex items-center justify-between rounded bg-green-50/50 px-1.5 py-1 text-[10px]">
+                    <span className="w-7 text-gray-400">买{l.position || '--'}</span>
+                    <span className="font-bold" style={{ color: green }}>{fmt(l.price, 3)}</span>
+                    <span className="w-14 text-right text-gray-400">{fmtBig(l.volume)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </Card>
+        )}
+
+        {/* 资金流向 */}
+        {data.extras?.capitalFlow && data.extras.capitalFlow.net !== null && (
+          <Card title="💸 资金流向（主力）">
+            <div className="flex items-baseline gap-2">
+              <span className="text-[11px] text-gray-400">近 {data.extras.capitalFlow.minutes} 分钟净流入</span>
+              <span className="text-base font-black" style={{ color: data.extras.capitalFlow.net >= 0 ? red : green }}>
+                {data.extras.capitalFlow.net >= 0 ? '+' : ''}{fmtBig(data.extras.capitalFlow.net)}
+              </span>
+              <span className="text-[10px] text-gray-400">HKD</span>
+            </div>
+            {data.extras.capitalFlow.lines.length > 1 && (() => {
+              const lines = data.extras.capitalFlow.lines;
+              const maxAbs = Math.max(...lines.map((x) => Math.abs(x.inflow ?? 0)), 1);
+              return (
+                <div className="mt-2 flex h-10 items-end gap-0.5">
+                  {lines.map((x, i) => {
+                    const v = x.inflow ?? 0;
+                    const h = Math.max(3, (Math.abs(v) / maxAbs) * 36);
+                    return (
+                      <div key={i} className="flex-1 rounded-sm" style={{ height: h + 'px', background: v >= 0 ? red : green, opacity: 0.85 }} title={x.time + ' ' + fmtBig(v)} />
+                    );
+                  })}
+                </div>
+              );
+            })()}
+          </Card>
+        )}
+
+        {/* 沽空数据 */}
+        {data.extras?.shorts && (data.extras.shorts.positions.length > 0 || data.extras.shorts.trades.length > 0) && (
+          <Card title="🕯️ 沽空数据（港交所）">
+            {(() => {
+              const p = data.extras.shorts.positions[0];
+              const t = data.extras.shorts.trades[0];
+              return (
+                <div className="grid grid-cols-3 gap-1.5">
+                  <KV label={'沽空余额' + (p ? '（' + p.date + '）' : '')} value={p ? fmtBig(p.balance) : '--'} />
+                  <KV label="当日沽空股数" value={p ? fmtBig(p.amount) : '--'} />
+                  <KV label="当日沽空金额" value={t ? fmtBig(t.amount) : '--'} />
+                </div>
+              );
+            })()}
+            {data.extras.shorts.positions.length > 1 && (
+              <div className="mt-2 space-y-0.5">
+                {data.extras.shorts.positions.slice(1, 5).map((r, i) => (
+                  <div key={i} className="flex justify-between text-[10px] text-gray-500 border-b border-gray-50 pb-0.5">
+                    <span>{r.date}</span>
+                    <span>余额 {fmtBig(r.balance)} · 当日 {fmtBig(r.amount)}</span>
+                    <span className="text-gray-400">{r.rate !== null ? (r.rate * 100).toFixed(2) + '%' : ''}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        )}
+
+        {/* 机构评级 */}
+        {data.extras?.ratings && data.extras.ratings.total > 0 && (
+          <Card title="🏦 机构评级">
+            {(() => {
+              const r = data.extras.ratings;
+              const segs = [
+                { n: r.buy, c: '#dc2626', label: '买入' },
+                { n: r.over, c: '#f87171', label: '增持' },
+                { n: r.hold, c: '#9ca3af', label: '持有' },
+                { n: r.under, c: '#34d399', label: '减持' },
+                { n: r.sell, c: '#059669', label: '卖出' },
+              ];
+              return (
+                <>
+                  <div className="flex h-2 overflow-hidden rounded-full bg-gray-100">
+                    {segs.filter((x) => x.n > 0).map((x) => (
+                      <div key={x.label} style={{ width: (x.n / r.total) * 100 + '%', background: x.c }} />
+                    ))}
+                  </div>
+                  <p className="mt-1.5 text-[11px] text-gray-500">
+                    {segs.filter((x) => x.n > 0).map((x) => x.label + ' ' + x.n).join(' · ')}
+                    {r.date ? ' · ' + r.date : ''} · 共 {r.total} 家
+                  </p>
+                </>
+              );
+            })()}
+          </Card>
+        )}
+
+        {/* 主要股东 */}
+        {data.extras?.shareholders && data.extras.shareholders.length > 0 && (
+          <Card title="👥 主要股东">
+            <div className="space-y-1">
+              {data.extras.shareholders.map((h, i) => (
+                <div key={i} className="flex items-center justify-between text-[11px] text-gray-600 border-b border-gray-50 pb-1">
+                  <span className="truncate">{h.name}{h.type ? ' · ' + h.type : ''}</span>
+                  <span className="flex-shrink-0 text-gray-400">
+                    {h.ratio !== null ? h.ratio.toFixed(2) + '%' : '--'}
+                    {h.change !== null ? ' · 变动 ' + fmtBig(h.change) : ''}
+                    {h.reportDate ? ' · ' + h.reportDate : ''}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </Card>
+        )}
+
+        {/* 回购 */}
+        {data.extras?.buybacks && (data.extras.buybacks.netTtm !== null || data.extras.buybacks.history.length > 0) && (
+          <Card title="🔄 回购">
+            {data.extras.buybacks.netTtm !== null && (
+              <p className="text-xs text-gray-600">
+                近 12 个月净回购 <b>{fmtBig(data.extras.buybacks.netTtm)}</b> {data.extras.buybacks.currency}
+                {data.extras.buybacks.yieldTtm ? ' · 回购收益率 ' + data.extras.buybacks.yieldTtm : ''}
+              </p>
+            )}
+            {data.extras.buybacks.history.length > 0 && (
+              <div className="mt-1.5 space-y-0.5">
+                {data.extras.buybacks.history.map((h, i) => (
+                  <div key={i} className="flex justify-between text-[10px] text-gray-500 border-b border-gray-50 pb-0.5">
+                    <span>{h.year}</span>
+                    <span className="text-gray-400">净回购 {h.net !== null ? fmtBig(h.net) : '--'}{h.yield_ ? ' · 收益率 ' + h.yield_ : ''}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        )}
+
+        {/* 公司行动 */}
+        {data.extras?.companyActs && data.extras.companyActs.length > 0 && (
+          <Card title="📅 公司行动">
+            <div className="space-y-1">
+              {data.extras.companyActs.map((a, i) => (
+                <div key={i} className="flex items-center justify-between text-[11px] text-gray-600 border-b border-gray-50 pb-1">
+                  <span className="truncate">{a.desc || '--'}</span>
+                  <span className="flex-shrink-0 text-gray-400 ml-2">{a.date} {a.action && '· ' + a.action}</span>
                 </div>
               ))}
             </div>
