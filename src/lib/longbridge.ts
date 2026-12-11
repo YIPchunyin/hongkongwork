@@ -5,7 +5,7 @@
  *   LONGBRIDGE_APP_KEY / LONGBRIDGE_APP_SECRET / LONGBRIDGE_ACCESS_TOKEN
  * 未配置时 isLongbridgeConfigured() 返回 false，调用方应回退到其它数据源。
  */
-import { Config, QuoteContext, Period, AdjustType, TradeSessions } from 'longbridge';
+import { Config, QuoteContext, FundamentalContext, Period, AdjustType, TradeSessions } from 'longbridge';
 import type { StockQuote } from './stockQuote';
 import type { Bar } from './quant';
 
@@ -18,12 +18,21 @@ export function isLongbridgeConfigured(): boolean {
 }
 
 let ctx: QuoteContext | null = null;
+let fctx: FundamentalContext | null = null;
 
 function getContext(): QuoteContext {
   if (!ctx) {
     ctx = QuoteContext.new(Config.fromApikey(APP_KEY, APP_SECRET, ACCESS_TOKEN));
   }
   return ctx;
+}
+
+/** 基本面上下文（公司信息/估值/分红/分析师预期） */
+export function getFundamentalContext(): FundamentalContext {
+  if (!fctx) {
+    fctx = FundamentalContext.new(Config.fromApikey(APP_KEY, APP_SECRET, ACCESS_TOKEN));
+  }
+  return fctx;
 }
 
 /** 港股代码 '00700' -> 长桥代码 '700.HK' */

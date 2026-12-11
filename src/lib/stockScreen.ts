@@ -148,7 +148,7 @@ interface Indicators {
   reportDate: string;
 }
 
-async function fetchIndicators(code: string): Promise<Indicators | null> {
+export async function fetchIndicators(code: string): Promise<Indicators | null> {
   const url =
     'https://datacenter-web.eastmoney.com/api/data/v1/get?reportName=RPT_HKF10_FN_MAININDICATOR' +
     '&columns=ALL&pageSize=2&filter=(SECUCODE%3D%22' + code + '.HK%22)&sortColumns=REPORT_DATE&sortTypes=-1';

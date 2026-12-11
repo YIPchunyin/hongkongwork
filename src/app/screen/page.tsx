@@ -173,7 +173,11 @@ export default function ScreenPage() {
             {shown.map((s, i) => {
               const tier = TIER_META[s.tier] || TIER_META.pass;
               return (
-                <div key={s.code} className="rounded-2xl bg-white border border-gray-100 shadow-sm p-3 sm:p-4">
+                <Link
+                  key={s.code}
+                  href={'/stocks/' + s.code}
+                  className="block rounded-2xl bg-white border border-gray-100 shadow-sm p-3 sm:p-4 hover:border-emerald-200 hover:shadow-md active:scale-[0.99] transition-all"
+                >
                   <div className="flex items-center gap-2.5">
                     <span className={'w-7 h-7 rounded-lg flex items-center justify-center text-sm font-black flex-shrink-0 ' + (i < 3 ? 'bg-amber-100 text-amber-700' : 'bg-gray-100 text-gray-500')}>
                       {i + 1}
@@ -218,7 +222,10 @@ export default function ScreenPage() {
                   <p className="text-[11px] text-gray-500 mt-2">
                     💡 {s.reasons.join(' · ')}
                   </p>
-                </div>
+                  <p className="text-[10px] text-emerald-600 font-medium mt-1.5 text-right">
+                    查看详细信息 · 购买建议 · 未来预测 →
+                  </p>
+                </Link>
               );
             })}
           </div>
