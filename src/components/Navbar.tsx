@@ -35,6 +35,7 @@ export default function Navbar() {
     { href: '/search', label: '搜索' },
     { href: '/income', label: '收入' },
     { href: '/stocks', label: '股票' },
+    { href: '/quant', label: '量化' },
   ];
 
   return (

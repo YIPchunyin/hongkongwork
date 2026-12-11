@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useAuth } from '@/components/AuthProvider';
 
 interface Quote {
@@ -180,6 +181,9 @@ export default function StocksPage() {
           <div>
             <h1 className="flex items-center gap-2 text-xl font-bold text-gray-900">
               📈 港股行情
+              <Link href="/quant" className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-600">
+                🧮 量化
+              </Link>
               <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">自選股</span>
             </h1>
             <p className="mt-1 text-[11px] text-gray-400">
