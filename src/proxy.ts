@@ -6,6 +6,7 @@ const PROTECTED_PREFIXES = [
   '/expenses',
   '/income',
   '/stocks',
+  '/screen',
   '/quant',
   '/notes',
   '/settings',

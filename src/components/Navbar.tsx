@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
@@ -35,6 +35,7 @@ export default function Navbar() {
     { href: '/search', label: '搜索' },
     { href: '/income', label: '收入' },
     { href: '/stocks', label: '股票' },
+    { href: '/screen', label: '选股' },
     { href: '/quant', label: '量化' },
   ];
 

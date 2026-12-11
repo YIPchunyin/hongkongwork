@@ -181,6 +181,9 @@ export default function StocksPage() {
           <div>
             <h1 className="flex items-center gap-2 text-xl font-bold text-gray-900">
               📈 港股行情
+              <Link href="/screen" className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-600">
+                🎯 选股
+              </Link>
               <Link href="/quant" className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-600">
                 🧮 量化
               </Link>
