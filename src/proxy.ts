@@ -5,6 +5,7 @@ import { verifyToken } from '@/lib/auth';
 const PROTECTED_PREFIXES = [
   '/expenses',
   '/income',
+  '/stocks',
   '/notes',
   '/settings',
   '/gallery',

@@ -34,6 +34,7 @@ export default function Navbar() {
     { href: '/expenses', label: '杂费统计' },
     { href: '/search', label: '搜索' },
     { href: '/income', label: '收入' },
+    { href: '/stocks', label: '股票' },
   ];
 
   return (
