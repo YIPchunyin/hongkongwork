@@ -17,6 +17,7 @@
     "compressorjs": "^1.3.0",
     "fabric": "^7.4.0",
     "jsonwebtoken": "^9.0.3",
+    "longbridge": "^5.7.0",
     "mongoose": "^8.9.5",
     "next": "16.2.7",
     "proxy-agent": "^5.0.0",

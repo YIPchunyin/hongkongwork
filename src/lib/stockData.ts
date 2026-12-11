@@ -113,11 +113,24 @@ export async function fetchDailyBars(code: string, range: string): Promise<Bar[]
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < TTL) return hit.bars;
 
-  let bars: Bar[];
-  try {
-    bars = await fetchEastmoneyKline(code, range);
-  } catch {
-    bars = await fetchYahoo(code, range);
+  let bars: Bar[] | null = null;
+
+  // 长桥优先（官方身份接口，不受反爬限流）
+  const { isLongbridgeConfigured, lbFetchDailyBars } = await import('./longbridge');
+  if (isLongbridgeConfigured()) {
+    try {
+      bars = await lbFetchDailyBars(code, range);
+    } catch (e) {
+      console.error('[stockData] 长桥失败，回退到其它数据源:', e instanceof Error ? e.message : e);
+    }
+  }
+
+  if (!bars || bars.length < 30) {
+    try {
+      bars = await fetchEastmoneyKline(code, range);
+    } catch {
+      bars = await fetchYahoo(code, range);
+    }
   }
 
   cache.set(key, { at: Date.now(), bars });

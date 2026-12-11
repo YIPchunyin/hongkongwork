@@ -100,6 +100,17 @@ async function fetchYahooOne(code: string): Promise<StockQuote> {
 
 export async function fetchQuotes(items: { symbol: string; code: string; name: string }[]): Promise<StockQuote[]> {
   if (items.length === 0) return [];
+
+  // 长桥优先（官方身份接口，不受反爬限流）
+  const { isLongbridgeConfigured, lbFetchQuotes } = await import('./longbridge');
+  if (isLongbridgeConfigured()) {
+    try {
+      return await lbFetchQuotes(items);
+    } catch (e) {
+      console.error('[stockQuote] 长桥失败，回退到其它数据源:', e instanceof Error ? e.message : e);
+    }
+  }
+
   const symbols = items.map((i) => i.symbol);
 
   let quotes: StockQuote[] = [];
