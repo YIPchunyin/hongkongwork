@@ -163,7 +163,7 @@ export default function ScreenPage() {
                 <div className="h-3 bg-gray-50 rounded w-2/3" />
               </div>
             ))}
-            <p className="text-center text-xs text-gray-400">首次筛选要拉取上百只股票的数据，约需 10~20 秒...</p>
+            <p className="text-center text-xs text-gray-400">首次筛选要拉 60 只股票的 K 线和财务，约需 20~30 秒；结果会缓存 15 分钟，之后秒开</p>
           </div>
         )}
 

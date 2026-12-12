@@ -3,6 +3,8 @@ import { requireAuth } from '@/lib/apiAuth';
 import { getScreen, invalidateScreenCache } from '@/lib/screenCache';
 
 export const dynamic = 'force-dynamic';
+// 首次计算要拉候选池 + 60 只股票的 K 线和财务
+export const maxDuration = 60;
 
 export async function GET(request: NextRequest) {
   const auth = requireAuth(request);

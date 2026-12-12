@@ -58,19 +58,60 @@ const num = (v: unknown): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 
+// 东财列表接口不可用时的兜底池（港股大盘蓝筹，够跑一遍筛选）
+const FALLBACK_UNIVERSE: { code: string; name: string }[] = [
+  { code: '00700', name: '腾讯控股' }, { code: '09988', name: '阿里巴巴-W' },
+  { code: '03690', name: '美团-W' }, { code: '01810', name: '小米集团-W' },
+  { code: '00005', name: '汇丰控股' }, { code: '00388', name: '香港交易所' },
+  { code: '00941', name: '中国移动' }, { code: '01299', name: '友邦保险' },
+  { code: '02318', name: '中国平安' }, { code: '00883', name: '中国海洋石油' },
+  { code: '00857', name: '中国石油股份' }, { code: '00386', name: '中国石油化工' },
+  { code: '00939', name: '建设银行' }, { code: '01398', name: '工商银行' },
+  { code: '03988', name: '中国银行' }, { code: '02388', name: '中银香港' },
+  { code: '00688', name: '中国海外发展' }, { code: '01109', name: '华润置地' },
+  { code: '00016', name: '新鸿基地产' }, { code: '00001', name: '长和' },
+  { code: '00027', name: '银河娱乐' }, { code: '01928', name: '金沙中国' },
+  { code: '00003', name: '香港中华煤气' }, { code: '00002', name: '中电控股' },
+  { code: '00006', name: '电能实业' }, { code: '00011', name: '恒生银行' },
+  { code: '02382', name: '舜宇光学科技' }, { code: '00981', name: '中芯国际' },
+  { code: '01088', name: '中国神华' }, { code: '00836', name: '华润电力' },
+  { code: '02020', name: '安踏体育' }, { code: '00992', name: '联想集团' },
+  { code: '01044', name: '恒安国际' }, { code: '00291', name: '华润啤酒' },
+  { code: '02331', name: '李宁' }, { code: '01177', name: '中国生物制药' },
+  { code: '02269', name: '药明生物' }, { code: '06618', name: '京东健康' },
+  { code: '09618', name: '京东集团-SW' }, { code: '09999', name: '网易-S' },
+];
+
 /** 候选池：港股主板按市值排序的前 N 只，剔除窝轮/牛熊/人民币柜台 */
 async function fetchUniverse(limit: number): Promise<{ symbol: string; code: string; name: string }[]> {
   const url =
     'https://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=' + Math.min(limit * 3, 400) +
     '&po=1&np=1&fltt=2&invt=2&fid=f20&fs=m:116&fields=f12,f13,f14,f20';
-  const res = await fetch(url, {
-    headers: { 'User-Agent': UA, Referer: 'https://quote.eastmoney.com/' },
-    cache: 'no-store',
-    signal: AbortSignal.timeout(10000),
-  });
-  if (!res.ok) throw new Error('universe ' + res.status);
-  const json = await res.json();
-  const rows: any[] = json?.data?.diff || [];
+  let rows: any[] = [];
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(url, {
+        headers: { 'User-Agent': UA, Referer: 'https://quote.eastmoney.com/' },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(20000),
+      });
+      if (!res.ok) throw new Error('universe ' + res.status);
+      const json = await res.json();
+      rows = json?.data?.diff || [];
+      if (rows.length) break;
+    } catch (e) {
+      if (attempt === 1) console.error('候选池拉取失败：', e);
+    }
+  }
+
+  if (rows.length === 0) {
+    // 东财不可用时用兜底池，保证页面还能出结果
+    return FALLBACK_UNIVERSE.slice(0, limit).map((x) => ({
+      symbol: '116.' + x.code,
+      code: x.code,
+      name: x.name,
+    }));
+  }
   const out: { symbol: string; code: string; name: string }[] = [];
   for (const r of rows) {
     const code = String(r.f12 || '');
@@ -97,6 +138,7 @@ interface QuoteExt {
 
 async function fetchQuoteBatch(symbols: string[]): Promise<Map<string, QuoteExt>> {
   const map = new Map<string, QuoteExt>();
+
   const BATCH = 60;
   for (let i = 0; i < symbols.length; i += BATCH) {
     const part = symbols.slice(i, i + BATCH);
@@ -131,6 +173,32 @@ async function fetchQuoteBatch(symbols: string[]): Promise<Map<string, QuoteExt>
       /* 单批失败跳过，后面用K线兜底 */
     }
   }
+
+  // 东财拿不到时退回长桥（一次批量，上限 500）
+  if (map.size === 0) {
+    try {
+      const { isLongbridgeConfigured, lbFetchQuotes } = await import('./longbridge');
+      if (isLongbridgeConfigured()) {
+        const items = symbols.map((sym) => ({ symbol: sym, code: sym.split('.')[1] || '', name: '' }));
+        const lb = await lbFetchQuotes(items);
+        for (const q of lb) {
+          map.set(q.code, {
+            code: q.code,
+            price: q.price,
+            pe: null,
+            pb: null,
+            marketCap: null,
+            amount: q.amount,
+            chg60: null,
+            chgYtd: null,
+          });
+        }
+      }
+    } catch {
+      /* 两个源都失败就靠 K 线 */
+    }
+  }
+
   return map;
 }
 
@@ -195,7 +263,7 @@ async function fetchKlineStats(symbol: string): Promise<KlineStats | null> {
   try {
     const { isLongbridgeConfigured, lbFetchDailyBars } = await import('./longbridge');
     if (isLongbridgeConfigured()) {
-      const bars = await lbFetchDailyBars(code, '2y');
+      const bars = await lbFetchDailyBars(code, '1y');
       const s = statsFromCloses(bars.map((b) => b.adjClose));
       if (s) return s;
     }
@@ -293,7 +361,9 @@ function mean(...vals: (number | null)[]): number | null {
 
 export async function runScreen(limit = 100): Promise<ScreenResult> {
   const asOf = new Date().toISOString();
-  const universe = await fetchUniverse(limit);
+  // 每只股票要拉 K 线和财务，限 60 只以内，否则在 serverless 上容易超时
+  const cap = Math.min(limit, 60);
+  const universe = await fetchUniverse(cap);
   const symbols = universe.map((u) => u.symbol);
 
   const [quotes, indicators, klines] = await Promise.all([
