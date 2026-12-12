@@ -153,7 +153,8 @@ export default function HoloCard({
   const titleShadow = lightText ? '0 4px 22px rgba(0,0,0,.55)' : '0 2px 14px rgba(255,255,255,.55)';
   const badgeBg = lightText ? 'rgba(255,255,255,.14)' : 'rgba(15,23,42,.10)';
   const badgeBorder = lightText ? 'rgba(255,255,255,.28)' : 'rgba(15,23,42,.22)';
-  const height = Math.round((width * 3) / 2);
+  // 4:5 竖卡，比 2:3 更宽更矮，图片更好看
+  const height = Math.round(width * 1.25);
 
   return (
     <div
@@ -276,6 +277,21 @@ export default function HoloCard({
             className="holo-face holo-back"
             style={{ transform: 'rotateY(180deg)', background: bg }}
           >
+            {/* 背面同样显示这张图片，正反面一致 */}
+            {image && (
+              <>
+                <div className="holo-layer" style={{ transform: 'translateZ(0px)' }}>
+                  <img className="holo-img" src={image} alt="" draggable={false} />
+                </div>
+                <div
+                  className="holo-layer"
+                  style={{
+                    transform: 'translateZ(1px)',
+                    background: `linear-gradient(180deg, rgba(0,0,0,.12) 0%, rgba(0,0,0,.34) 45%, rgba(0,0,0,.66) 100%)`,
+                  }}
+                />
+              </>
+            )}
             {(backTitle || title) && (
               <div className="holo-layer" style={{ transform: 'translateZ(26px)' }}>
                 <div className="holo-back-title" style={{ color: ink }}>{backTitle || title}</div>

@@ -35,8 +35,8 @@ export default function HoloCardHome() {
   useEffect(() => {
     const calc = () => {
       const vw = window.innerWidth;
-      const target = vw < 640 ? Math.round(vw * 0.9) : 320;
-      setCardWidth(Math.max(220, Math.min(target, 460)));
+      const target = vw < 640 ? Math.round(vw * 0.96) : 340;
+      setCardWidth(Math.max(240, Math.min(target, 480)));
     };
     calc();
     window.addEventListener('resize', calc);
@@ -115,7 +115,7 @@ export default function HoloCardHome() {
   }, []);
 
   return (
-    <div className="flex flex-col items-center gap-3">
+    <div className="flex w-full flex-col items-center gap-3">
       <HoloCard
         width={cardWidth}
         image={image ?? undefined}
