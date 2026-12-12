@@ -25,9 +25,23 @@ export default function HoloCardHome() {
   const [palette, setPalette] = useState<CardPalette | null>(null);
   const [finish, setFinish] = useState<'auto' | Finish>('auto');
   const [busy, setBusy] = useState(false);
+  // 手机占屏宽 90%，桌面固定 320
+  const [cardWidth, setCardWidth] = useState(320);
+
   const [error, setError] = useState('');
   const reqRef = useRef(0);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const calc = () => {
+      const vw = window.innerWidth;
+      const target = vw < 640 ? Math.round(vw * 0.9) : 320;
+      setCardWidth(Math.max(220, Math.min(target, 460)));
+    };
+    calc();
+    window.addEventListener('resize', calc);
+    return () => window.removeEventListener('resize', calc);
+  }, []);
 
   // 挂载后读取本地保存的图片与质感（避免 SSR 水合不一致）
   useEffect(() => {
@@ -103,14 +117,14 @@ export default function HoloCardHome() {
   return (
     <div className="flex flex-col items-center gap-3">
       <HoloCard
-        width={260}
+        width={cardWidth}
         image={image ?? undefined}
         palette={palette}
         finish={finish === 'auto' ? undefined : finish}
       />
 
       {/* 换图工具栏 */}
-      <div className="w-full max-w-[280px]">
+      <div className="w-full" style={{ maxWidth: cardWidth }}>
         <div className="flex items-center justify-center gap-2">
           <input
             ref={fileRef}
