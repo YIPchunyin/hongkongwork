@@ -28,6 +28,7 @@ const QUICK_LINKS = [
   { href: '/stocks', label: '股票', icon: '📈' },
   { href: '/screen', label: '选股', icon: '🎯' },
   { href: '/quant', label: '量化', icon: '🧮' },
+  { href: '/wuyue.html', label: '五岳登山', icon: '⛰️' },
 ];
 
 export default function HomePage() {
@@ -48,16 +49,21 @@ export default function HomePage() {
               <p className="text-sm text-gray-500 mt-0.5">天气 · 交通 · 汇率</p>
 
               <div className="mt-5 flex flex-wrap gap-2">
-                {QUICK_LINKS.map((q) => (
-                  <Link
-                    key={q.href}
-                    href={q.href}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-600 shadow-sm transition-all hover:border-emerald-300 hover:text-emerald-700 hover:shadow"
-                  >
-                    <span>{q.icon}</span>
-                    {q.label}
-                  </Link>
-                ))}
+                {QUICK_LINKS.map((q) => {
+                  const cls =
+                    'inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-600 shadow-sm transition-all hover:border-emerald-300 hover:text-emerald-700 hover:shadow';
+                  return q.href.endsWith('.html') ? (
+                    <a key={q.href} href={q.href} className={cls}>
+                      <span>{q.icon}</span>
+                      {q.label}
+                    </a>
+                  ) : (
+                    <Link key={q.href} href={q.href} className={cls}>
+                      <span>{q.icon}</span>
+                      {q.label}
+                    </Link>
+                  );
+                })}
               </div>
 
               <p className="mt-5 text-[11px] text-gray-400">
@@ -76,6 +82,21 @@ export default function HomePage() {
             <div className="animate-fade-in-up-d3 card-hover"><BusWidget /></div>
             <div className="animate-fade-in-up-d3 card-hover"><ExchangeRateWidget /></div>
           </div>
+
+          {/* 五岳登山图鉴入口 */}
+          <a
+            href="/wuyue.html"
+            className="mt-4 block overflow-hidden rounded-2xl border border-slate-800 bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-950 p-4 shadow-sm transition-all hover:shadow-lg active:scale-[0.99]"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-emerald-300/80">Hiking Guide</p>
+                <p className="mt-1 text-lg font-black text-white">五岳登山图鉴</p>
+                <p className="mt-0.5 text-[11px] text-white/65">泰山 · 华山 · 衡山 · 恒山 · 嵩山 · 15 张实拍图 · 五种主题</p>
+              </div>
+              <span className="flex-shrink-0 text-4xl">⛰️</span>
+            </div>
+          </a>
         </div>
       </section>
     </div>
