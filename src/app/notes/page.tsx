@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useAuth } from '@/components/AuthProvider';
 import ImageEditorModal from '@/components/ImageEditorModal';
 
@@ -40,6 +40,20 @@ const formatDate = (iso: string) => {
 };
 
 const fullDate = (iso: string) => (iso ? iso.split('T')[0] : '');
+
+/** 相对时间：今天 / 昨天 / N 天前 / 日期 */
+const relDate = (iso: string) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
+  const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((startOf(new Date()) - startOf(d)) / 86400000);
+  const hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  if (diff === 0) return '今天 ' + hm;
+  if (diff === 1) return '昨天 ' + hm;
+  if (diff > 1 && diff < 7) return diff + ' 天前';
+  return d.toLocaleDateString('zh-HK', { month: 'short', day: 'numeric' });
+};
 
 /** 客户端压缩：最长边 1920，JPEG 质量 0.8 */
 function compressImage(file: File): Promise<Blob> {
@@ -86,6 +100,9 @@ export default function NotesPage() {
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
   const [visible, setVisible] = useState<Set<string>>(new Set());
+  // 界面筛选 / 排序
+  const [filter, setFilter] = useState<'all' | 'photo' | 'text'>('all');
+  const [sort, setSort] = useState<'new' | 'old'>('new');
 
   // 新建 / 编辑
   const [showModal, setShowModal] = useState(false);
@@ -96,7 +113,11 @@ export default function NotesPage() {
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const contentRef = useRef<HTMLTextAreaElement>(null);
   const [editingImgIdx, setEditingImgIdx] = useState<number | null>(null);
+  const [formError, setFormError] = useState('');
+  const [toast, setToast] = useState('');
+  const formInitialRef = useRef({ title: '', content: '', images: '[]' });
 
   // 详情
   const [detail, setDetail] = useState<NoteItem | null>(null);
@@ -141,6 +162,25 @@ export default function NotesPage() {
   useEffect(() => {
     if (user) fetchNotes();
   }, [user, fetchNotes]);
+
+  // 搜索框边打字边搜（防抖 350ms）
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (searchInput === searchTerm) return;
+      setPage(1);
+      setSearchTerm(searchInput);
+      setVisible(new Set());
+    }, 350);
+    return () => clearTimeout(t);
+  }, [searchInput, searchTerm]);
+
+  // 内容框自动增高，长文本不用一直滚小框
+  useEffect(() => {
+    const el = contentRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = Math.max(180, el.scrollHeight) + 'px';
+  }, [formContent, showModal]);
 
   // 卡片进入视口时淡入
   useEffect(() => {
@@ -188,11 +228,40 @@ export default function NotesPage() {
     setVisible(new Set());
   };
 
+  // 当前页的统计与筛选
+  const stats = useMemo(() => {
+    const now = new Date();
+    const sameMonth = (iso: string) => {
+      const d = new Date(iso);
+      return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+    };
+    return {
+      images: notes.reduce((sum, n) => sum + (n.images?.length || 0), 0),
+      thisMonth: notes.filter((n) => sameMonth(n.createdAt)).length,
+      withPhotos: notes.filter((n) => (n.images?.length || 0) > 0).length,
+    };
+  }, [notes]);
+
+  const shownNotes = useMemo(() => {
+    const list = notes.filter((n) => {
+      if (filter === 'photo') return (n.images?.length || 0) > 0;
+      if (filter === 'text') return (n.images?.length || 0) === 0;
+      return true;
+    });
+    return [...list].sort((a, b) => {
+      const ta = new Date(a.createdAt).getTime() || 0;
+      const tb = new Date(b.createdAt).getTime() || 0;
+      return sort === 'new' ? tb - ta : ta - tb;
+    });
+  }, [notes, filter, sort]);
+
   const openAdd = () => {
     setEditItem(null);
     setFormTitle('');
     setFormContent('');
     setFormImages([]);
+    setFormError('');
+    formInitialRef.current = { title: '', content: '', images: '[]' };
     setShowModal(true);
   };
 
@@ -201,7 +270,32 @@ export default function NotesPage() {
     setFormTitle(item.title || '');
     setFormContent(item.content || '');
     setFormImages(item.images || []);
+    setFormError('');
+    formInitialRef.current = {
+      title: item.title || '',
+      content: item.content || '',
+      images: JSON.stringify((item.images || []).map((i) => i.url)),
+    };
     setShowModal(true);
+  };
+
+  const isFormDirty = () => {
+    const init = formInitialRef.current;
+    return (
+      formTitle !== init.title ||
+      formContent !== init.content ||
+      JSON.stringify(formImages.map((i) => i.url)) !== init.images
+    );
+  };
+
+  const closeForm = () => {
+    if (isFormDirty() && !window.confirm('内容还没保存，确定放弃吗？')) return;
+    setShowModal(false);
+  };
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(''), 2200);
   };
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -219,12 +313,12 @@ export default function NotesPage() {
         if (json.success) {
           setFormImages((prev) => [...prev, json.data]);
         } else {
-          alert('上传失败: ' + (json.error || '未知错误'));
+          setFormError('图片上传失败：' + (json.error || '未知错误'));
         }
       }
     } catch (err) {
       console.error('Upload error:', err);
-      alert('上传异常: ' + err);
+      setFormError('图片上传异常，请重试');
     } finally {
       setUploading(false);
     }
@@ -260,30 +354,36 @@ export default function NotesPage() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formContent && formImages.length === 0) {
-      alert('请输入内容或添加图片');
+    if (saving) return;
+    if (!formContent.trim() && formImages.length === 0) {
+      setFormError('写点内容或加张图片才能保存');
       return;
     }
     setSaving(true);
+    setFormError('');
     try {
       const body = { title: formTitle, content: formContent, images: formImages };
-      if (editItem) {
-        await fetch('/api/notes/' + editItem._id, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        });
-      } else {
-        await fetch('/api/notes', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        });
+      const res = editItem
+        ? await fetch('/api/notes/' + editItem._id, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          })
+        : await fetch('/api/notes', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        setFormError(json?.error || '保存失败，请重试');
+        return;
       }
       setShowModal(false);
+      showToast(editItem ? '已保存修改' : '已创建记事');
       fetchNotes();
     } catch {
-      /* 忽略 */
+      setFormError('网络不太稳，保存失败，请重试');
     } finally {
       setSaving(false);
     }
@@ -291,7 +391,13 @@ export default function NotesPage() {
 
   const confirmDelete = async (id: string) => {
     setDeleteId(null);
-    await fetch('/api/notes/' + id, { method: 'DELETE' });
+    try {
+      const res = await fetch('/api/notes/' + id, { method: 'DELETE' });
+      const json = await res.json().catch(() => null);
+      showToast(json?.success ? '已删除' : '删除失败，请重试');
+    } catch {
+      showToast('网络错误，删除失败');
+    }
     fetchNotes();
   };
 
@@ -392,22 +498,43 @@ export default function NotesPage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-emerald-50/40 pb-36 md:pb-20">
       <div className="max-w-5xl mx-auto px-3 sm:px-4 py-4 sm:py-6">
-        {/* 顶栏 */}
-        <div className="flex items-center justify-between mb-4 sm:mb-5">
-          <h1 className="text-xl sm:text-2xl font-black text-gray-800 flex items-center gap-2">
-            <span>📝</span>
-            记事本
-          </h1>
-          <button
-            onClick={openAdd}
-            className="px-4 py-2.5 text-white text-sm font-medium rounded-xl shadow-lg shadow-emerald-500/25 hover:shadow-emerald-500/40 hover:-translate-y-0.5 active:translate-y-0 transition-all min-h-[44px] flex items-center gap-1.5"
-            style={{ background: 'linear-gradient(135deg, #10B981, #059669)' }}
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-            </svg>
-            新建
-          </button>
+        {/* 顶部大卡片 */}
+        <div className="relative overflow-hidden rounded-3xl mb-4 p-5 text-white shadow-xl shadow-emerald-500/20 bg-gradient-to-br from-emerald-500 via-teal-500 to-cyan-600">
+          <div className="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full bg-white/10" />
+          <div className="pointer-events-none absolute -bottom-16 -left-8 h-44 w-44 rounded-full bg-white/10" />
+          <div className="relative flex items-start justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.25em] text-white/70">Notes</p>
+              <h1 className="mt-1 flex items-center gap-2 text-2xl font-black">
+                <span>📝</span>
+                记事本
+              </h1>
+              <p className="mt-1 text-xs text-white/80">随手记下想法、照片和待办</p>
+            </div>
+            <button
+              onClick={openAdd}
+              className="flex min-h-[44px] flex-shrink-0 items-center gap-1.5 rounded-xl bg-white/95 px-4 py-2.5 text-sm font-bold text-emerald-700 shadow-sm transition-all hover:bg-white active:scale-95"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              新建
+            </button>
+          </div>
+          <div className="relative mt-4 grid grid-cols-3 gap-2">
+            <div className="rounded-2xl bg-white/15 px-3 py-2 backdrop-blur-sm">
+              <p className="text-xl font-black leading-none">{total}</p>
+              <p className="mt-1 text-[10px] text-white/75">全部记事</p>
+            </div>
+            <div className="rounded-2xl bg-white/15 px-3 py-2 backdrop-blur-sm">
+              <p className="text-xl font-black leading-none">{stats.thisMonth}</p>
+              <p className="mt-1 text-[10px] text-white/75">本月新增</p>
+            </div>
+            <div className="rounded-2xl bg-white/15 px-3 py-2 backdrop-blur-sm">
+              <p className="text-xl font-black leading-none">{stats.images}</p>
+              <p className="mt-1 text-[10px] text-white/75">图片</p>
+            </div>
+          </div>
         </div>
 
         {/* 搜索 */}
@@ -423,7 +550,7 @@ export default function NotesPage() {
               type="text"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="搜索记事..."
+              placeholder="搜索标题或内容…"
               className="w-full pl-11 pr-11 py-3 glass-card rounded-2xl text-sm text-gray-700 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-300/60 transition-all"
             />
             {searchTerm && (
@@ -441,11 +568,68 @@ export default function NotesPage() {
           </div>
         </form>
 
+        {/* 筛选 / 排序 */}
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <div className="flex gap-1.5">
+            {([
+              { key: 'all', label: '全部', count: notes.length },
+              { key: 'photo', label: '有图', count: stats.withPhotos },
+              { key: 'text', label: '纯文字', count: notes.length - stats.withPhotos },
+            ] as const).map((f) => (
+              <button
+                key={f.key}
+                type="button"
+                onClick={() => setFilter(f.key)}
+                className={
+                  'inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-medium transition-all ' +
+                  (filter === f.key
+                    ? 'border-emerald-500 bg-emerald-500 text-white shadow-sm'
+                    : 'border-gray-200 bg-white text-gray-500 hover:border-emerald-300 hover:text-emerald-600')
+                }
+              >
+                {f.label}
+                <span className={'text-[10px] ' + (filter === f.key ? 'text-white/80' : 'text-gray-300')}>{f.count}</span>
+              </button>
+            ))}
+          </div>
+          <div className="ml-auto flex items-center gap-1 rounded-full border border-gray-200 bg-white p-1">
+            {([
+              { key: 'new', label: '最新' },
+              { key: 'old', label: '最早' },
+            ] as const).map((o) => (
+              <button
+                key={o.key}
+                type="button"
+                onClick={() => setSort(o.key)}
+                className={
+                  'rounded-full px-2.5 py-1 text-[11px] font-medium transition-all ' +
+                  (sort === o.key ? 'bg-gray-900 text-white' : 'text-gray-400 hover:text-gray-600')
+                }
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
         {/* 列表 */}
         {fetching ? (
-          <div className="flex flex-col items-center justify-center py-24 gap-3">
-            <div className="w-10 h-10 border-[3px] border-emerald-200 border-t-emerald-500 rounded-full animate-spin" />
-            <p className="text-sm text-gray-400">加载中...</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="overflow-hidden rounded-2xl bg-white/80 ring-1 ring-gray-100 animate-pulse" style={{ animationDelay: i * 80 + 'ms' }}>
+                <div className="h-1 w-full bg-gray-100" />
+                <div className="h-36 bg-gray-100/80" />
+                <div className="p-4">
+                  <div className="h-4 w-2/3 rounded bg-gray-100 mb-2" />
+                  <div className="h-3 w-full rounded bg-gray-50 mb-1.5" />
+                  <div className="h-3 w-4/5 rounded bg-gray-50" />
+                  <div className="mt-4 flex items-center justify-between">
+                    <div className="h-3 w-16 rounded bg-gray-50" />
+                    <div className="h-3 w-10 rounded bg-gray-50" />
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         ) : notes.length === 0 ? (
           <div className="text-center py-24">
@@ -455,7 +639,14 @@ export default function NotesPage() {
               </svg>
             </div>
             <p className="text-gray-500 font-medium mb-1">{searchTerm ? '没有找到匹配的记事' : '还没有记事'}</p>
-            <p className="text-gray-400 text-sm mb-5">{searchTerm ? '试试其他关键词吧' : '点击右上角创建第一条'}</p>
+            <p className="text-gray-400 text-sm mb-3">{searchTerm ? '试试其他关键词吧' : '点击右上角创建第一条'}</p>
+            {!searchTerm && (
+              <div className="mx-auto mb-5 flex max-w-xs flex-wrap justify-center gap-1.5 text-[10px] text-gray-400">
+                {['✍️ 标题 + 正文', '🖼️ 多图排版', '🔍 即时搜索', '🔗 一键分享'].map((t) => (
+                  <span key={t} className="rounded-full border border-gray-200 bg-white/70 px-2 py-1">{t}</span>
+                ))}
+              </div>
+            )}
             {!searchTerm && (
               <button
                 onClick={openAdd}
@@ -471,13 +662,25 @@ export default function NotesPage() {
             <div className="flex items-center justify-between mb-3">
               <p className="text-xs text-gray-400 flex items-center gap-1.5">
                 <span className="inline-block w-1.5 h-1.5 bg-emerald-400 rounded-full" />
-                共 {total} 条
+                显示 {shownNotes.length} 条 · 共 {total} 条
                 {searchTerm && <span className="ml-1 text-gray-400">· 搜索「{searchTerm}」</span>}
               </p>
             </div>
 
+            {shownNotes.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-gray-200 bg-white/60 px-4 py-12 text-center">
+                <p className="text-sm text-gray-500">这个筛选下没有记事</p>
+                <button
+                  type="button"
+                  onClick={() => setFilter('all')}
+                  className="mt-3 rounded-full border border-emerald-200 bg-white px-4 py-1.5 text-xs font-medium text-emerald-600"
+                >
+                  查看全部
+                </button>
+              </div>
+            ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {notes.map((note, idx) => {
+              {shownNotes.map((note, idx) => {
                 const isVisible = visible.has(note._id);
                 const hasImages = note.images && note.images.length > 0;
                 const tallImages = hasImages && note.images.length >= 2;
@@ -501,6 +704,9 @@ export default function NotesPage() {
 
                       {hasImages && (
                         <div className={'relative overflow-hidden ' + (tallImages ? 'h-44 sm:h-52' : 'h-36 sm:h-40')}>
+                          <span className="absolute right-2 top-2 z-10 rounded-full bg-black/45 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">
+                            {note.images.length} 张
+                          </span>
                           <div className="flex h-full">
                             {note.images.slice(0, 3).map((img, i) => (
                               <button
@@ -550,7 +756,7 @@ export default function NotesPage() {
                             <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                               <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                             </svg>
-                            {formatDate(note.createdAt)}
+                            {relDate(note.createdAt)}
                           </span>
                           <div className="flex gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-200">
                             <button
@@ -579,6 +785,7 @@ export default function NotesPage() {
                 );
               })}
             </div>
+            )}
 
             {totalPages > 1 && (
               <div className="flex justify-center items-center gap-3 mt-8">
@@ -623,65 +830,86 @@ export default function NotesPage() {
         </svg>
       </button>
 
-      {/* 新建 / 编辑弹窗 */}
+      {/* 新建 / 编辑弹层：手机全高底部弹层，底部固定保存栏 */}
       {showModal && (
         <div
           className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-end sm:items-center justify-center"
-          onClick={() => setShowModal(false)}
+          onClick={closeForm}
         >
           <div
-            className="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[88vh] overflow-y-auto shadow-2xl"
+            className="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl h-[92dvh] max-h-[92dvh] sm:h-auto sm:max-h-[88vh] flex flex-col overflow-hidden shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="sticky top-0 bg-white/95 backdrop-blur border-b border-gray-100 px-4 py-3.5 flex items-center justify-between z-10 rounded-t-3xl">
-              <h2 className="font-semibold text-gray-800 flex items-center gap-2">
-                <span className="text-lg">{editItem ? '✏️' : '📝'}</span>
-                {editItem ? '编辑记事' : '新建记事'}
-              </h2>
-              <button
-                onClick={() => setShowModal(false)}
-                className="p-1.5 hover:bg-gray-100 rounded-xl transition-colors"
-                aria-label="关闭"
-              >
-                <svg className="w-5 h-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
+            {/* 头部 */}
+            <div className="flex-shrink-0 border-b border-gray-100 bg-white/95 px-4 pb-3 pt-2 backdrop-blur">
+              <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-gray-200 sm:hidden" />
+              <div className="flex items-center justify-between">
+                <h2 className="font-bold text-gray-800 flex items-center gap-2 text-base">
+                  <span className="text-lg">{editItem ? '✏️' : '📝'}</span>
+                  {editItem ? '编辑记事' : '新建记事'}
+                </h2>
+                <button
+                  type="button"
+                  onClick={closeForm}
+                  className="p-2 -mr-1 rounded-xl text-gray-400 hover:bg-gray-100 active:scale-95 transition"
+                  aria-label="关闭"
+                >
+                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
             </div>
 
-            <form onSubmit={handleSave} className="p-4 space-y-4">
-              <div>
-                <label className="block text-xs font-medium text-gray-500 mb-1.5">标题</label>
-                <input
-                  type="text"
-                  value={formTitle}
-                  onChange={(e) => setFormTitle(e.target.value)}
-                  placeholder="给记事起个标题（选填）"
-                  className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 transition-all"
-                />
-              </div>
+            <form onSubmit={handleSave} className="flex min-h-0 flex-1 flex-col">
+              <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 space-y-3">
+                <div>
+                  <label htmlFor="note-title" className="block text-xs font-medium text-gray-400 mb-1">标题</label>
+                  <input
+                    id="note-title"
+                    type="text"
+                    value={formTitle}
+                    onChange={(e) => setFormTitle(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        contentRef.current?.focus();
+                      }
+                    }}
+                    maxLength={80}
+                    placeholder="给记事起个标题（选填）"
+                    className="w-full px-3.5 py-3 border border-gray-200 rounded-xl text-base focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 transition-all"
+                  />
+                </div>
 
-              <div>
-                <label className="block text-xs font-medium text-gray-500 mb-1.5">内容</label>
-                <textarea
-                  value={formContent}
-                  onChange={(e) => setFormContent(e.target.value)}
-                  placeholder="写点什么..."
-                  rows={5}
-                  className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 transition-all resize-none"
-                />
-              </div>
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label htmlFor="note-content" className="text-xs font-medium text-gray-400">内容</label>
+                    <span className="text-[10px] text-gray-300 tabular-nums">{formContent.length} 字</span>
+                  </div>
+                  <textarea
+                    id="note-content"
+                    ref={contentRef}
+                    value={formContent}
+                    onChange={(e) => setFormContent(e.target.value)}
+                    placeholder="写点什么…"
+                    rows={5}
+                    className="w-full px-3.5 py-3 border border-gray-200 rounded-xl text-base leading-relaxed focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 transition-all resize-none"
+                  />
+                </div>
 
-              <div>
-                <label className="block text-xs font-medium text-gray-500 mb-1.5">图片</label>
-                {formImages.length > 0 && (
-                  <div className="flex flex-wrap gap-2 mb-2">
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-xs font-medium text-gray-400">图片</span>
+                    {formImages.length > 0 && <span className="text-[10px] text-gray-300">{formImages.length} 张</span>}
+                  </div>
+                  <div className="grid grid-cols-4 gap-2">
                     {formImages.map((img, i) => (
-                      <div key={i} className="relative group/image">
+                      <div key={i} className="relative aspect-square group/image">
                         <img
                           src={img.thumbUrl || img.url}
                           alt=""
-                          className="w-20 h-20 rounded-xl object-cover border border-gray-200"
+                          className="w-full h-full rounded-xl object-cover border border-gray-200"
                           onError={(e) => {
                             const el = e.currentTarget;
                             if (el.src.includes('thumb')) el.src = el.src.replace('thumb_', '');
@@ -690,58 +918,63 @@ export default function NotesPage() {
                         <button
                           type="button"
                           onClick={() => setEditingImgIdx(i)}
-                          className="absolute top-1 left-1 z-10 w-6 h-6 bg-emerald-500/90 text-white rounded-full flex items-center justify-center opacity-0 group-hover/image:opacity-100 transition-opacity shadow-sm hover:scale-105"
+                          className="absolute bottom-1 left-1 z-10 w-7 h-7 bg-emerald-500/90 text-white rounded-full flex items-center justify-center shadow-sm transition active:scale-95 opacity-100 sm:opacity-0 sm:group-hover/image:opacity-100"
                           aria-label="编辑图片"
                         >
-                          <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                             <path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                           </svg>
                         </button>
                         <button
                           type="button"
                           onClick={() => removeFormImage(i)}
-                          className="absolute -top-1.5 -right-1.5 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center opacity-0 group-hover/image:opacity-100 transition-opacity shadow-sm hover:scale-105"
+                          className="absolute top-1 right-1 z-10 w-7 h-7 bg-red-500 text-white rounded-full flex items-center justify-center shadow-sm transition active:scale-95 opacity-100 sm:opacity-0 sm:group-hover/image:opacity-100"
                           aria-label="移除图片"
                         >
-                          <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+                          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
                             <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
                           </svg>
                         </button>
                       </div>
                     ))}
-                  </div>
-                )}
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={uploading}
-                    className="px-4 py-2 border border-dashed border-gray-300 rounded-xl text-sm text-gray-500 hover:border-emerald-400 hover:text-emerald-600 hover:bg-emerald-50/50 transition-all disabled:opacity-50 flex items-center gap-1.5"
-                  >
-                    {uploading ? (
-                      <>
-                        <span className="w-4 h-4 border-2 border-emerald-200 border-t-emerald-500 rounded-full animate-spin" />
-                        上传中...
-                      </>
-                    ) : (
-                      <>
-                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={uploading}
+                      className="aspect-square rounded-xl border border-dashed border-gray-300 text-gray-400 hover:border-emerald-400 hover:text-emerald-600 hover:bg-emerald-50/50 transition-all disabled:opacity-50 flex flex-col items-center justify-center gap-1"
+                      aria-label="添加图片"
+                    >
+                      {uploading ? (
+                        <span className="w-5 h-5 border-2 border-emerald-200 border-t-emerald-500 rounded-full animate-spin" />
+                      ) : (
+                        <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
                         </svg>
-                        添加图片
-                      </>
-                    )}
-                  </button>
+                      )}
+                      <span className="text-[10px]">{uploading ? '上传中' : '添加'}</span>
+                    </button>
+                  </div>
                   <input ref={fileInputRef} type="file" accept="image/*" multiple onChange={handleUpload} className="hidden" />
-                  {formImages.length > 0 && <span className="text-xs text-gray-400">{formImages.length} 张</span>}
                 </div>
+
+                {formError && (
+                  <p className="rounded-xl bg-red-50 border border-red-100 px-3 py-2 text-xs text-red-500">{formError}</p>
+                )}
               </div>
 
-              <div className="flex gap-3 pt-1">
+              {/* 底部固定操作栏 */}
+              <div className="flex-shrink-0 border-t border-gray-100 bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex gap-2">
+                <button
+                  type="button"
+                  onClick={closeForm}
+                  className="px-5 py-3 bg-gray-100 text-gray-600 font-medium rounded-xl hover:bg-gray-200 transition-colors text-sm"
+                >
+                  取消
+                </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="flex-1 py-2.5 text-white font-medium rounded-xl shadow-lg shadow-emerald-500/20 hover:shadow-emerald-500/35 disabled:opacity-50 transition-all text-sm"
+                  className="flex-1 py-3 text-white font-bold rounded-xl shadow-lg shadow-emerald-500/20 hover:shadow-emerald-500/35 disabled:opacity-50 transition-all text-sm"
                   style={{ background: 'linear-gradient(135deg, #10B981, #059669)' }}
                 >
                   {saving ? (
@@ -755,16 +988,16 @@ export default function NotesPage() {
                     '创建记事'
                   )}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setShowModal(false)}
-                  className="px-6 py-2.5 bg-gray-100 text-gray-600 font-medium rounded-xl hover:bg-gray-200 transition-colors text-sm"
-                >
-                  取消
-                </button>
               </div>
             </form>
           </div>
+        </div>
+      )}
+
+      {/* 操作提示 */}
+      {toast && (
+        <div className="fixed left-1/2 -translate-x-1/2 bottom-28 md:bottom-12 z-[80] px-4 py-2 rounded-full bg-gray-900 text-white text-xs shadow-lg">
+          ✓ {toast}
         </div>
       )}
 
