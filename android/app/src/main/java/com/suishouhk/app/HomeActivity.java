@@ -95,6 +95,7 @@ public class HomeActivity extends Activity {
         setupLogoClip();
         incomePage = findViewById(R.id.incomePage);
         incomeController = new IncomeController(this, incomePage);
+        setupUpdateUi();
 
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
             applyLastLocation();
@@ -222,6 +223,18 @@ public class HomeActivity extends Activity {
             icons[i].setColorFilter(i == index ? COLOR_ACTIVE : COLOR_INACTIVE);
             labels[i].setTextColor(i == index ? COLOR_ACTIVE : COLOR_INACTIVE);
         }
+    }
+
+    private void setupUpdateUi() {
+        TextView btnVersion = findViewById(R.id.btnHomeVersion);
+        btnVersion.setText("v" + UpdateChecker.versionName(this) + " · 检查更新");
+        btnVersion.setOnClickListener(v -> UpdateChecker.check(this, true));
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        UpdateChecker.check(this, false);
     }
 
     private void setupDate() {

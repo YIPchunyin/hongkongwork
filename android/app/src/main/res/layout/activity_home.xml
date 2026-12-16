@@ -457,6 +457,17 @@
                         </LinearLayout>
                     </FrameLayout>
                 </LinearLayout>
+
+            <TextView
+                android:id="@+id/btnHomeVersion"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="16dp"
+                android:padding="10dp"
+                android:text="v1.3.0 · 检查更新"
+                android:textColor="#94A3B8"
+                android:textSize="11sp" />
             </LinearLayout>
         </ScrollView>
 

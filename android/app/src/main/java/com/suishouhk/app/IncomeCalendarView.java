@@ -226,6 +226,7 @@ public class IncomeCalendarView extends View {
                     List<Bar> bars = dayBars.get(dayNum);
                     float y = top;
                     if (bars != null) {
+                        int barIndex = 0;
                         for (Bar b : bars) {
                             float h = (float) (b.amount / maxDayTotal * cellH);
                             if (h < 4 * density) h = 4 * density;
@@ -235,32 +236,61 @@ public class IncomeCalendarView extends View {
                                     b.color1, b.color2, Shader.TileMode.CLAMP));
                             canvas.drawRect(left, y, left + cellW, y + h, paint);
                             paint.setShader(null);
-                            if (h > 15 * density) {
+                            if (h >= 9 * density) {
                                 String text = showAmount
                                         ? "+" + Math.round(b.amount)
                                         : b.company;
                                 paint.setTextAlign(Paint.Align.CENTER);
                                 paint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-                                paint.setTextSize(11 * scaledDensity);
                                 paint.setColor(Color.WHITE);
                                 paint.setShadowLayer(2 * density, 0, 1 * density, 0x99000000);
-                                Paint.FontMetrics fm = paint.getFontMetrics();
-                                float baseline = y + h / 2f - (fm.ascent + fm.descent) / 2f;
-                                canvas.drawText(text, left + cellW / 2f, baseline, paint);
+                                float cx = left + cellW / 2f;
+                                float maxTextWidth = cellW - 6 * density;
+                                if (barIndex == 0) {
+                                    // 第一块要给左上角日期让位
+                                    cx += 8 * density;
+                                    maxTextWidth = cellW - 20 * density;
+                                }
+                                float ts = Math.min(11 * scaledDensity, h * 0.62f);
+                                ts = Math.max(ts, 7.5f * scaledDensity);
+                                paint.setTextSize(ts);
+                                float measured = paint.measureText(text);
+                                int guard = 0;
+                                while (measured > maxTextWidth && ts > 6.5f * scaledDensity && guard < 6) {
+                                    ts *= 0.9f;
+                                    paint.setTextSize(ts);
+                                    measured = paint.measureText(text);
+                                    guard++;
+                                }
+                                if (measured <= cellW - 4 * density) {
+                                    Paint.FontMetrics fm = paint.getFontMetrics();
+                                    float baseline = y + h / 2f - (fm.ascent + fm.descent) / 2f;
+                                    canvas.drawText(text, cx, baseline, paint);
+                                }
                                 paint.setShadowLayer(0, 0, 0, 0);
                             }
                             y += h;
+                            barIndex++;
                         }
                     }
                     canvas.restore();
 
+                    // 日期做成白色小胶囊，压在色条上也看得清
                     paint.setTextAlign(Paint.Align.LEFT);
                     paint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-                    paint.setTextSize(13 * scaledDensity);
-                    paint.setColor(Color.parseColor("#0F172A"));
-                    paint.setShadowLayer(2 * density, 0, 0, Color.WHITE);
-                    canvas.drawText(String.valueOf(dayNum), left + 6 * density, top + 18 * density, paint);
+                    paint.setTextSize(11 * scaledDensity);
                     paint.setShadowLayer(0, 0, 0, 0);
+                    String dayStr = String.valueOf(dayNum);
+                    float tw = paint.measureText(dayStr);
+                    float chipLeft = left + 3 * density;
+                    float chipTop = top + 3 * density;
+                    float chipH = 15 * density;
+                    float chipPad = 4 * density;
+                    paint.setColor(0xE6FFFFFF);
+                    canvas.drawRoundRect(chipLeft, chipTop, chipLeft + tw + chipPad * 2, chipTop + chipH,
+                            5 * density, 5 * density, paint);
+                    paint.setColor(Color.parseColor("#0F172A"));
+                    canvas.drawText(dayStr, chipLeft + chipPad, chipTop + 11 * density, paint);
                 }
             }
         }

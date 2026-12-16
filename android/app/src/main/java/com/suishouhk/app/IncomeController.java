@@ -340,14 +340,13 @@ public class IncomeController {
         tvIncomeHours.setText(String.format(Locale.US, "%.1f h", totalHours));
         tvIncomeRecords.setText(totalRecords + " 笔");
 
+        tvIncomeLabel.setVisibility(View.VISIBLE);
+        tvIncomeLabel.setText(R.string.income_label);
         if (showAmount) {
             tvIncomeEmoji.setText("💰");
-            tvIncomeLabel.setVisibility(View.VISIBLE);
-            tvIncomeLabel.setText(R.string.income_label);
             tvIncomeValue.setText("$ " + Math.round(totalIncome));
         } else {
             tvIncomeEmoji.setText("💪");
-            tvIncomeLabel.setVisibility(View.INVISIBLE);
             tvIncomeValue.setText("做牛做马");
         }
     }
@@ -598,7 +597,7 @@ public class IncomeController {
         View root;
         TextView tabTemplate, tabForm;
         View templatePanel;
-        ScrollView formPanel;
+        View formPanel;
         TextView tvQuickDate, tvQuickDateLabel, tvQuickDaySummary;
         TextView chipToday, chipYesterday, chipDayBefore;
         LinearLayout patternContainer;
@@ -623,6 +622,9 @@ public class IncomeController {
 
         final SheetHolder h = new SheetHolder();
         h.dialog = dialog;
+        int screenH = activity.getResources().getDisplayMetrics().heightPixels;
+        MaxHeightScrollView sheetScroll = root.findViewById(R.id.sheetScroll);
+        sheetScroll.setMaxHeight(Math.max(dp(220), (int) (screenH * 0.72f) - dp(110)));
         h.root = root;
         h.tabTemplate = root.findViewById(R.id.tabTemplate);
         h.tabForm = root.findViewById(R.id.tabForm);
@@ -674,8 +676,9 @@ public class IncomeController {
             w.setDimAmount(0.4f);
             WindowManager.LayoutParams lp = w.getAttributes();
             lp.width = WindowManager.LayoutParams.MATCH_PARENT;
-            lp.height = (int) (activity.getResources().getDisplayMetrics().heightPixels * 0.72f);
+            lp.height = WindowManager.LayoutParams.WRAP_CONTENT;
             w.setAttributes(lp);
+            w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         }
         dialog.show();
     }
