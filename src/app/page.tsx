@@ -1,4 +1,5 @@
 ﻿import dynamic from 'next/dynamic';
+import QuickLinksBall from '@/components/QuickLinksBall';
 import Link from 'next/link';
 
 const WeatherWidget = dynamic(() => import('@/components/WeatherWidget'), { 
@@ -20,15 +21,7 @@ function SkeletonCard({ icon, label }: { icon: string; label: string }) {
   );
 }
 
-const QUICK_LINKS = [
-  { href: '/notes', label: '记事本', icon: '📝' },
-  { href: '/expenses', label: '杂费', icon: '💸' },
-  { href: '/income', label: '收入', icon: '💰' },
-  { href: '/stocks', label: '股票', icon: '📈' },
-  { href: '/screen', label: '选股', icon: '🎯' },
-  { href: '/quant', label: '量化', icon: '🧮' },
-  { href: '/wuyue.html', label: '五岳登山', icon: '⛰️' },
-];
+
 
 export default function HomePage() {
   return (
@@ -46,24 +39,6 @@ export default function HomePage() {
                 </h1>
               </div>
               <p className="text-sm text-gray-500 mt-0.5">天气 · 交通 · 汇率</p>
-
-              <div className="mt-5 flex flex-wrap gap-2">
-                {QUICK_LINKS.map((q) => {
-                  const cls =
-                    'inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-600 shadow-sm transition-all hover:border-emerald-300 hover:text-emerald-700 hover:shadow';
-                  return q.href.endsWith('.html') ? (
-                    <a key={q.href} href={q.href} className={cls}>
-                      <span>{q.icon}</span>
-                      {q.label}
-                    </a>
-                  ) : (
-                    <Link key={q.href} href={q.href} className={cls}>
-                      <span>{q.icon}</span>
-                      {q.label}
-                    </Link>
-                  );
-                })}
-              </div>
 
               <p className="mt-5 text-[11px] text-gray-400">
                 👆 点右侧「3D 全息闪卡」进去玩：拖动倾斜、点一下翻面，还能换图自动配色
@@ -121,6 +96,8 @@ export default function HomePage() {
           </a>
         </div>
       </section>
+
+      <QuickLinksBall />
     </div>
   );
 }
