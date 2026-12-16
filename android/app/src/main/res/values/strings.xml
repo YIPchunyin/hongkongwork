@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">随手HK</string>
+    <string name="tagline">香港生活助手 · 天气 · 交通 · 汇率</string>
+    <string name="welcome_back">欢迎回来</string>
+    <string name="login_subtitle">登录你的账号，同步记事、账单和自选股</string>
+    <string name="hint_username">用户名</string>
+    <string name="hint_password">密码</string>
+    <string name="show_password">显示</string>
+    <string name="hide_password">隐藏</string>
+    <string name="login">登录</string>
+    <string name="login_loading">登录中…</string>
+    <string name="no_account">还没有账号？</string>
+    <string name="register_now">立即注册</string>
+    <string name="guest">先逛逛，不登录</string>
+    <string name="error_empty">请填写用户名和密码</string>
+    <string name="error_network">网络错误，请稍后重试</string>
+    <string name="footer">v1.0.0 · 数据来自香港天文台 / 港铁 / 九巴</string>
+    <string name="home_subtitle">天气 · 交通 · 汇率</string>
+    <string name="refresh">刷新</string>
+    <string name="loading">加载中…</string>
+    <string name="card_weather">🌤️ 天气</string>
+    <string name="card_exchange">💱 HK$100 兑换</string>
+    <string name="card_mtr">🚇 地铁</string>
+    <string name="card_bus">🚌 巴士</string>
+    <string name="weather_rain_default">3 小时降雨 --</string>
+    <string name="bus_empty_title">还没有收藏路线</string>
+    <string name="bus_empty_sub">收藏后显示到站时间</string>
+    <string name="holo_label">HOLO CARD</string>
+    <string name="holo_title">3D 全息闪卡</string>
+    <string name="wuyue_label">HIKING GUIDE</string>
+    <string name="wuyue_title">五岳登山图鉴</string>
+    <string name="tab_home">首页</string>
+    <string name="tab_notes">记事本</string>
+    <string name="tab_expenses">杂费</string>
+    <string name="tab_income">收入</string>
+    <string name="placeholder_hint">这个页面下一步再做</string>
+</resources>
