@@ -81,7 +81,7 @@ export default function MtrWidget() {
     <>
     <div
       className="relative bg-gradient-to-br from-orange-500 via-orange-600 to-red-600 rounded-2xl p-5 sm:p-6 text-white shadow-lg card-hover cursor-pointer overflow-hidden group"
-      onClick={handleClick}
+      onClick={() => setShowMap(true)}
     >
       <div className="absolute top-0 right-0 w-32 h-32 bg-orange-400/10 rounded-full -translate-y-1/2 translate-x-1/2 animate-float pointer-events-none" />
       <div className="absolute -bottom-8 -left-8 w-20 h-20 bg-red-400/10 rounded-full animate-float-slow pointer-events-none" style={{ animationDelay: '2s' }} />
@@ -145,21 +145,19 @@ export default function MtrWidget() {
 
         <div className="mt-2 flex items-center justify-between">
           <p className="text-orange-200 text-[10px]">&#x1f504; 每30秒刷新</p>
-          <span className="text-orange-200 text-xs group-hover:text-white transition-colors flex items-center gap-1">
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); handleClick(); }}
+            className="text-orange-200 text-xs group-hover:text-white transition-colors flex items-center gap-1"
+          >
             全部班次
             <svg className="w-3 h-3 group-hover:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
             </svg>
-          </span>
+          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={(e) => { e.stopPropagation(); setShowMap(true); }}
-          className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/20 bg-white/15 py-2 text-xs font-medium text-white backdrop-blur transition-all hover:bg-white/25 active:scale-[0.99]"
-        >
-          🗺️ 港鐵全線路綫圖
-        </button>
+        <p className="mt-2 text-[10px] text-orange-200/70">🗺️ 点卡片看全线路线图</p>
       </div>
     </div>
 

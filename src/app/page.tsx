@@ -1,6 +1,5 @@
 ﻿import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import HoloCardHome from '@/components/HoloCardHome';
 
 const WeatherWidget = dynamic(() => import('@/components/WeatherWidget'), { 
   loading: () => <SkeletonCard icon="🌤️" label="天气" />});
@@ -67,12 +66,35 @@ export default function HomePage() {
               </div>
 
               <p className="mt-5 text-[11px] text-gray-400">
-                👆 拖动右侧全息卡看看效果，点一下翻面；下方可上传图片，卡片配色会跟着图片变
+                👆 点右侧「3D 全息闪卡」进去玩：拖动倾斜、点一下翻面，还能换图自动配色
               </p>
             </div>
 
             <div className="flex justify-center lg:justify-end">
-              <HoloCardHome />
+              <Link
+                href="/holo"
+                className="group relative flex w-full max-w-sm items-center gap-3.5 overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-500 via-purple-500 to-fuchsia-500 p-4 text-white shadow-lg transition-all hover:shadow-xl active:scale-[0.99] lg:w-[320px]"
+              >
+                <div className="pointer-events-none absolute -right-6 -top-10 h-28 w-28 rounded-full bg-white/15 blur-2xl" />
+                <div className="pointer-events-none absolute -bottom-10 -left-4 h-24 w-24 rounded-full bg-cyan-300/20 blur-2xl" />
+                {/* 迷你卡片预览 */}
+                <div className="relative h-16 w-12 flex-shrink-0 overflow-hidden rounded-lg border border-white/30 bg-white/10 shadow-md">
+                  <div className="absolute inset-0 bg-gradient-to-br from-white/45 via-transparent to-white/10" />
+                  <div className="absolute inset-x-1 bottom-1.5 h-1.5 rounded-full bg-white/50" />
+                  <div className="absolute inset-x-1 top-1.5 h-1 rounded-full bg-white/30" />
+                </div>
+                <div className="relative min-w-0">
+                  <p className="text-[10px] font-semibold uppercase tracking-widest text-white/70">Holo Card</p>
+                  <p className="mt-0.5 text-lg font-black leading-tight">3D 全息闪卡</p>
+                  <p className="mt-0.5 text-[11px] text-white/80">拖动倾斜 · 点击翻面 · 换图变色</p>
+                </div>
+                <svg
+                  className="relative ml-auto h-5 w-5 flex-shrink-0 text-white/80 transition-transform group-hover:translate-x-1"
+                  fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                </svg>
+              </Link>
             </div>
           </div>
 
