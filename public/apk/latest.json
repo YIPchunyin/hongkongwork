@@ -1,7 +1,7 @@
 {
-  "versionCode": 7,
-  "versionName": "1.5.1",
-  "notes": "修复收入页：日历高度收紧；恢复「显示数据分析图表」点击展开；新增全年统计报告；修复模板卡片勾选框错位/文字截断",
+  "versionCode": 8,
+  "versionName": "1.5.2",
+  "notes": "收入页数据补全：半月表增加工时；年度报告补上单工/双工、半年、工作日/周末、最长连续、收入集中度、季度、每月休息等；图表改用 Vico 库",
   "url": "https://hongkongwork.duckdns.org/apk/suishouhk.apk",
-  "publishedAt": "2026-12-16T23:27:46"
+  "publishedAt": "2026-12-16T23:48:21"
 }

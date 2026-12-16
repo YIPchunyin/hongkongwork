@@ -3,6 +3,7 @@ package com.suishouhk.app
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,11 +69,12 @@ internal fun incomeCompanyDark(company: String): Color = when (company) {
     else -> Color(0xFFB794F4)
 }
 
-private data class HalfBucket(val income: Double, val shifts: Double, val days: Int)
+private data class HalfBucket(val income: Double, val shifts: Double, val hours: Double, val days: Int)
 
 private fun buildHalf(items: List<IncomeItem>, first: Boolean, monthDays: Int): HalfBucket {
     var income = 0.0
     var shifts = 0.0
+    var hours = 0.0
     val days = HashSet<String>()
     for (i in items) {
         if (i.company != "国益") continue
@@ -79,9 +84,10 @@ private fun buildHalf(items: List<IncomeItem>, first: Boolean, monthDays: Int): 
         if (inFirst != first) continue
         income += i.amount
         shifts += workUnits(i.shift)
+        hours += i.hours
         days.add(i.day)
     }
-    return HalfBucket(income, shifts, days.size)
+    return HalfBucket(income, shifts, hours, days.size)
 }
 
 @Composable
@@ -159,6 +165,7 @@ private fun HalfMonthCard(items: List<IncomeItem>, year: Int, month: Int) {
     val second = remember(items, year, month) { buildHalf(items, false, monthDays) }
     val totalIncome = first.income + second.income
     val totalShifts = first.shifts + second.shifts
+    val totalHours = first.hours + second.hours
     val totalDays = first.days + second.days
 
     Surface(
@@ -195,7 +202,7 @@ private fun HalfMonthCard(items: List<IncomeItem>, year: Int, month: Int) {
                 Text("半个月一结", fontSize = 10.sp, color = Color(0xFF94A3B8))
             }
             Spacer(Modifier.height(10.dp))
-            HalfRow("时段", "收入", "工数", "天数", header = true)
+            HalfRow("时段", "收入", "工数", "工时", "天数", header = true)
             HalfDataRow(first, "上半月", "1 – 15 号", Color(0xFF10B981))
             HalfDataRow(second, "下半月", "16 – $monthDays 号", Color(0xFF3B7DD8))
             Spacer(Modifier.height(2.dp))
@@ -226,7 +233,15 @@ private fun HalfMonthCard(items: List<IncomeItem>, year: Int, month: Int) {
                     fontWeight = FontWeight.SemiBold,
                     color = Color(0xFF475569),
                     textAlign = TextAlign.End,
-                    modifier = Modifier.weight(0.7f)
+                    modifier = Modifier.weight(0.6f)
+                )
+                Text(
+                    String.format(Locale.US, "%.0fh", totalHours),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF475569),
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.weight(0.6f)
                 )
                 Text(
                     "$totalDays 天",
@@ -234,7 +249,7 @@ private fun HalfMonthCard(items: List<IncomeItem>, year: Int, month: Int) {
                     fontWeight = FontWeight.SemiBold,
                     color = Color(0xFF475569),
                     textAlign = TextAlign.End,
-                    modifier = Modifier.weight(0.7f)
+                    modifier = Modifier.weight(0.6f)
                 )
             }
             Spacer(Modifier.height(8.dp))
@@ -271,19 +286,20 @@ private fun HalfMonthCard(items: List<IncomeItem>, year: Int, month: Int) {
 }
 
 @Composable
-private fun HalfRow(time: String, income: String, shifts: String, days: String, header: Boolean = false) {
+private fun HalfRow(time: String, income: String, shifts: String, hours: String, days: String, header: Boolean = false) {
     Row(Modifier.fillMaxWidth().padding(top = if (header) 0.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(time, fontSize = 10.sp, color = Color(0xFF94A3B8), modifier = Modifier.weight(1.5f))
-        Text(income, fontSize = 10.sp, color = Color(0xFF94A3B8), textAlign = TextAlign.End, modifier = Modifier.weight(1f))
-        Text(shifts, fontSize = 10.sp, color = Color(0xFF94A3B8), textAlign = TextAlign.End, modifier = Modifier.weight(0.7f))
-        Text(days, fontSize = 10.sp, color = Color(0xFF94A3B8), textAlign = TextAlign.End, modifier = Modifier.weight(0.7f))
+        Text(time, fontSize = 10.sp, color = Color(0xFF94A3B8), modifier = Modifier.weight(1.4f))
+        Text(income, fontSize = 10.sp, color = Color(0xFF94A3B8), textAlign = TextAlign.End, modifier = Modifier.weight(0.9f))
+        Text(shifts, fontSize = 10.sp, color = Color(0xFF94A3B8), textAlign = TextAlign.End, modifier = Modifier.weight(0.6f))
+        Text(hours, fontSize = 10.sp, color = Color(0xFF94A3B8), textAlign = TextAlign.End, modifier = Modifier.weight(0.6f))
+        Text(days, fontSize = 10.sp, color = Color(0xFF94A3B8), textAlign = TextAlign.End, modifier = Modifier.weight(0.6f))
     }
 }
 
 @Composable
 private fun HalfDataRow(bucket: HalfBucket, label: String, range: String, dotColor: Color) {
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1.5f), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1.4f), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(6.dp).clip(CircleShape).background(dotColor))
             Spacer(Modifier.width(5.dp))
             Text(label, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Color(0xFF475569))
@@ -303,14 +319,21 @@ private fun HalfDataRow(bucket: HalfBucket, label: String, range: String, dotCol
             fontSize = 11.sp,
             color = Color(0xFF64748B),
             textAlign = TextAlign.End,
-            modifier = Modifier.weight(0.7f)
+            modifier = Modifier.weight(0.6f)
+        )
+        Text(
+            String.format(Locale.US, "%.0fh", bucket.hours),
+            fontSize = 11.sp,
+            color = Color(0xFF64748B),
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(0.6f)
         )
         Text(
             "${bucket.days} 天",
             fontSize = 11.sp,
             color = Color(0xFF64748B),
             textAlign = TextAlign.End,
-            modifier = Modifier.weight(0.7f)
+            modifier = Modifier.weight(0.6f)
         )
     }
 }
@@ -531,14 +554,10 @@ private fun WeekdayCard(items: List<IncomeItem>) {
         t.toList()
     }
     ChartCard(title = "📅 星期分布") {
-        MiniBars(
+        VicoColumnChart(
             values = totals.map { it.toFloat() },
             labels = listOf("周日", "周一", "周二", "周三", "周四", "周五", "周六"),
-            colors = listOf(
-                Color(0xFFEF4444), Color(0xFFF59E0B), Color(0xFF10B981), Color(0xFF3B82F6),
-                Color(0xFF8B5CF6), Color(0xFFEC4899), Color(0xFFEF4444)
-            ),
-            height = 110.dp
+            height = 130.dp
         )
     }
 }
@@ -874,42 +893,203 @@ private fun CumulativeCard(items: List<IncomeItem>, year: Int, month: Int) {
     }
 }
 
-@Composable
-internal fun IncomeAnnualSection(items: List<IncomeItem>, stats: IncomeStats?, year: Int) {
+
+private data class AnnualSummary(
+    val totalDays: Int,
+    val workDays: Int,
+    val restDays: Int,
+    val attendance: Double,
+    val singleDays: Int,
+    val doubleDays: Int,
+    val singleIncome: Double,
+    val doubleIncome: Double,
+    val h1Income: Double,
+    val h2Income: Double,
+    val h1Days: Int,
+    val h2Days: Int,
+    val weekendIncome: Double,
+    val weekendDays: Int,
+    val weekdayIncome: Double,
+    val weekdayDays: Int,
+    val maxWorkStreak: Int,
+    val maxWorkStreakRange: String,
+    val maxRestStreak: Int,
+    val maxRestStreakRange: String,
+    val top20Share: Double,
+    val top20Days: Int,
+    val quarterlyIncome: List<Double>,
+    val quarterlyWorkDays: List<Int>,
+    val monthlyIncome: List<Float>,
+    val monthlyWorkDays: List<Float>,
+    val monthlyRestDays: List<Float>,
+    val weekdayTotals: List<Float>,
+    val bestMonth: Int,
+    val bestMonthIncome: Double
+)
+
+private fun annualMonthDay(d: LocalDate): String =
+    String.format(Locale.US, "%02d-%02d", d.monthValue, d.dayOfMonth)
+
+private fun computeAnnual(items: List<IncomeItem>, year: Int): AnnualSummary {
     val today = LocalDate.now()
-    val isCurrentYear = year == today.year
-    val totalDays = if (isCurrentYear) today.dayOfYear else LocalDate.of(year, 12, 31).dayOfYear
-    val daySet = items.map { it.day }.filter { it.length >= 10 && it.startsWith("$year-") }.toSet()
-    val workDays = daySet.size
+    val yearStart = LocalDate.of(year, 1, 1)
+    val yearEnd = if (year == today.year) today else LocalDate.of(year, 12, 31)
+    val totalDays = java.time.temporal.ChronoUnit.DAYS.between(yearStart, yearEnd).toInt() + 1
+
+    val dayMap = linkedMapOf<String, MutableList<IncomeItem>>()
+    val monthDays = Array(12) { mutableSetOf<String>() }
+    val monthIncome = DoubleArray(12)
+    val quarterIncome = DoubleArray(4)
+    val quarterDays = Array(4) { mutableSetOf<String>() }
+    val singleIncome = doubleArrayOf(0.0, 0.0)
+    val singleDays = intArrayOf(0, 0)
+    var h1Income = 0.0
+    var h2Income = 0.0
+    val h1Days = mutableSetOf<String>()
+    val h2Days = mutableSetOf<String>()
+    var weekendIncome = 0.0
+    val weekendDays = mutableSetOf<String>()
+    var weekdayIncome = 0.0
+    val weekdayDays = mutableSetOf<String>()
+    val weekdayTotals = DoubleArray(7)
+
+    for (i in items) {
+        val d = try {
+            LocalDate.parse(i.day)
+        } catch (_: Exception) {
+            continue
+        }
+        if (d.year != year) continue
+        val key = d.toString()
+        dayMap.getOrPut(key) { mutableListOf() }.add(i)
+        monthIncome[d.monthValue - 1] += i.amount
+        val q = (d.monthValue - 1) / 3
+        quarterIncome[q] += i.amount
+        quarterDays[q].add(key)
+        monthDays[d.monthValue - 1].add(key)
+        if (d.dayOfWeek.value >= 6) {
+            weekendIncome += i.amount
+            weekendDays.add(key)
+        } else {
+            weekdayIncome += i.amount
+            weekdayDays.add(key)
+        }
+        if (d.monthValue <= 6) h1Income += i.amount else h2Income += i.amount
+        weekdayTotals[d.dayOfWeek.value % 7] += i.amount
+    }
+
+    for ((key, recs) in dayMap) {
+        val d = LocalDate.parse(key)
+        if (recs.size >= 2) {
+            singleDays[1]++
+            singleIncome[1] += recs.sumOf { it.amount }
+        } else {
+            singleDays[0]++
+            singleIncome[0] += recs.sumOf { it.amount }
+        }
+        if (d.monthValue <= 6) h1Days.add(key) else h2Days.add(key)
+    }
+
+    val workDays = dayMap.size
     val restDays = (totalDays - workDays).coerceAtLeast(0)
     val attendance = if (totalDays > 0) workDays * 100.0 / totalDays else 0.0
+
+    var maxWork = 0
+    var maxWorkStart: LocalDate? = null
+    var maxWorkEnd: LocalDate? = null
+    var curWork = 0
+    var curWorkStart: LocalDate? = null
+    var maxRest = 0
+    var maxRestStart: LocalDate? = null
+    var maxRestEnd: LocalDate? = null
+    var curRest = 0
+    var curRestStart: LocalDate? = null
+    var cursor = yearStart
+    while (!cursor.isAfter(yearEnd)) {
+        val worked = dayMap.containsKey(cursor.toString())
+        if (worked) {
+            if (curWork == 0) curWorkStart = cursor
+            curWork++
+            if (curWork > maxWork) {
+                maxWork = curWork
+                maxWorkStart = curWorkStart
+                maxWorkEnd = cursor
+            }
+            curRest = 0
+        } else {
+            if (curRest == 0) curRestStart = cursor
+            curRest++
+            if (curRest > maxRest) {
+                maxRest = curRest
+                maxRestStart = curRestStart
+                maxRestEnd = cursor
+            }
+            curWork = 0
+        }
+        cursor = cursor.plusDays(1)
+    }
+
+    val dayIncomes = dayMap.values.map { it.sumOf { i -> i.amount } }.sortedDescending()
+    val top20Days = maxOf(1, kotlin.math.ceil(dayIncomes.size * 0.2).toInt())
+    val top20Sum = dayIncomes.take(top20Days).sum()
+    val totalIncome = dayIncomes.sum()
+    val top20Share = if (totalIncome > 0) top20Sum / totalIncome * 100 else 0.0
+
+    val bestMonth = (1..12).maxByOrNull { monthIncome[it - 1] } ?: 0
+    val bestMonthIncome = if (bestMonth > 0) monthIncome[bestMonth - 1] else 0.0
+    val monthlyRest = (1..12).map { m ->
+        val dim = YearMonth.of(year, m).lengthOfMonth()
+        val actual = if (year == today.year && m == today.monthValue) today.dayOfMonth else dim
+        (actual - monthDays[m - 1].size).coerceAtLeast(0).toFloat()
+    }
+
+    return AnnualSummary(
+        totalDays = totalDays,
+        workDays = workDays,
+        restDays = restDays,
+        attendance = attendance,
+        singleDays = singleDays[0],
+        doubleDays = singleDays[1],
+        singleIncome = singleIncome[0],
+        doubleIncome = singleIncome[1],
+        h1Income = h1Income,
+        h2Income = h2Income,
+        h1Days = h1Days.size,
+        h2Days = h2Days.size,
+        weekendIncome = weekendIncome,
+        weekendDays = weekendDays.size,
+        weekdayIncome = weekdayIncome,
+        weekdayDays = weekdayDays.size,
+        maxWorkStreak = maxWork,
+        maxWorkStreakRange = rangeText(maxWorkStart, maxWorkEnd),
+        maxRestStreak = maxRest,
+        maxRestStreakRange = rangeText(maxRestStart, maxRestEnd),
+        top20Share = top20Share,
+        top20Days = top20Days,
+        quarterlyIncome = quarterIncome.toList(),
+        quarterlyWorkDays = quarterDays.map { it.size },
+        monthlyIncome = monthIncome.map { it.toFloat() },
+        monthlyWorkDays = monthDays.map { it.size.toFloat() },
+        monthlyRestDays = monthlyRest,
+        weekdayTotals = weekdayTotals.map { it.toFloat() },
+        bestMonth = bestMonth,
+        bestMonthIncome = bestMonthIncome
+    )
+}
+
+private fun rangeText(start: LocalDate?, end: LocalDate?): String =
+    if (start != null && end != null) "${annualMonthDay(start)}–${annualMonthDay(end)}" else ""
+
+@Composable
+internal fun IncomeAnnualSection(items: List<IncomeItem>, stats: IncomeStats?, year: Int) {
+    val annual = remember(items, year) { computeAnnual(items, year) }
+    val monthLabels = (1..12).map { "${it}月" }
+    var chartTab by remember { mutableStateOf(0) }
     val totalIncome = stats?.totalIncome ?: 0.0
     val totalHours = stats?.totalHours ?: 0.0
     val avgMonthly = totalIncome / 12.0
-    val avgDaily = if (workDays > 0) totalIncome / workDays else 0.0
-
-    var bestMonth = 0
-    var bestMonthIncome = 0.0
-    for (m in 1..12) {
-        val v = stats?.monthlyTotals?.get(String.format(Locale.US, "%d-%02d", year, m)) ?: 0.0
-        if (v > bestMonthIncome) {
-            bestMonthIncome = v
-            bestMonth = m
-        }
-    }
-    val monthLabels = (1..12).map { "${it}月" }
-    val monthlyValues = (1..12).map { m ->
-        (stats?.monthlyTotals?.get(String.format(Locale.US, "%d-%02d", year, m)) ?: 0.0).toFloat()
-    }
-    val monthlyMonthDays = remember(items) {
-        val map = linkedMapOf<Int, MutableSet<String>>()
-        for (i in items) {
-            if (i.day.length < 10) continue
-            val m = i.day.substring(5, 7).toIntOrNull() ?: continue
-            map.getOrPut(m) { mutableSetOf() }.add(i.day)
-        }
-        (1..12).map { (map[it]?.size ?: 0).toFloat() }
-    }
+    val avgDaily = if (annual.workDays > 0) totalIncome / annual.workDays else 0.0
+    val avgHoursPerDay = if (annual.workDays > 0) totalHours / annual.workDays else 0.0
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Hero
@@ -942,10 +1122,10 @@ internal fun IncomeAnnualSection(items: List<IncomeItem>, stats: IncomeStats?, y
                 Text("本年总收入", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
                 Spacer(Modifier.height(14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AnnualHeroBox("$workDays", "工作天数", Modifier.weight(1f))
-                    AnnualHeroBox("$restDays", "休息天数", Modifier.weight(1f))
+                    AnnualHeroBox("${annual.workDays}", "工作天数", Modifier.weight(1f))
+                    AnnualHeroBox("${annual.restDays}", "休息天数", Modifier.weight(1f))
                     AnnualHeroBox(
-                        String.format(Locale.US, "%.0f%%", attendance),
+                        String.format(Locale.US, "%.0f%%", annual.attendance),
                         "出勤率",
                         Modifier.weight(1f)
                     )
@@ -976,39 +1156,308 @@ internal fun IncomeAnnualSection(items: List<IncomeItem>, stats: IncomeStats?, y
             )
             AnnualMetricCard(
                 "🏆 最佳月",
-                if (bestMonth > 0) "${bestMonth}月" else "—",
-                if (bestMonth > 0) "HK$ ${moneyText(bestMonthIncome)}" else null,
+                if (annual.bestMonth > 0) "${annual.bestMonth}月" else "—",
+                if (annual.bestMonth > 0) "HK$ ${moneyText(annual.bestMonthIncome)}" else null,
+                Modifier.weight(1f)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            AnnualMetricCard(
+                "🧾 收入记录",
+                "${stats?.totalRecords ?: 0} 笔",
+                null,
+                Modifier.weight(1f)
+            )
+            AnnualMetricCard(
+                "🕒 日均工时",
+                String.format(Locale.US, "%.1f h", avgHoursPerDay),
+                null,
                 Modifier.weight(1f)
             )
         }
 
-        ChartCard(title = "📈 月度收入趋势") {
-            MiniBars(
-                values = monthlyValues,
+        // Chart with tabs: monthly / weekday / quarterly
+        ChartCard(title = "📈 年度收入走势") {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("月度", "星期", "季度").forEachIndexed { i, label ->
+                    val active = chartTab == i
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = if (active) Color(0xFF059669) else Color(0xFFF1F5F9),
+                        modifier = Modifier.clickable { chartTab = i }
+                    ) {
+                        Text(
+                            label,
+                            fontSize = 11.sp,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                            color = if (active) Color.White else Color(0xFF64748B),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            when (chartTab) {
+                0 -> VicoColumnChart(
+                    values = annual.monthlyIncome,
+                    labels = monthLabels,
+                    height = 150.dp
+                )
+                1 -> VicoColumnChart(
+                    values = annual.weekdayTotals,
+                    labels = listOf("周日", "周一", "周二", "周三", "周四", "周五", "周六"),
+                    color = Color(0xFF3B82F6),
+                    height = 150.dp
+                )
+                else -> VicoColumnChart(
+                    values = annual.quarterlyIncome.map { it.toFloat() },
+                    labels = listOf("Q1", "Q2", "Q3", "Q4"),
+                    color = Color(0xFFF59E0B),
+                    height = 150.dp
+                )
+            }
+        }
+
+        ChartCard(title = "📅 每月工作 vs 休息") {
+            Text("工作天数", fontSize = 10.sp, color = Color(0xFF64748B))
+            VicoColumnChart(
+                values = annual.monthlyWorkDays,
                 labels = monthLabels,
-                colors = monthlyValues.mapIndexed { i, v ->
-                    if (i + 1 == bestMonth && v > 0f) Color(0xFFF59E0B) else Color(0xFF10B981)
-                },
                 height = 130.dp
             )
-        }
-        ChartCard(title = "📅 每月工作天数") {
-            MiniBars(
-                values = monthlyMonthDays,
+            Spacer(Modifier.height(6.dp))
+            Text("休息天数", fontSize = 10.sp, color = Color(0xFF64748B))
+            VicoColumnChart(
+                values = annual.monthlyRestDays,
                 labels = monthLabels,
-                colors = monthlyMonthDays.map { Color(0xFF3B82F6) },
+                color = Color(0xFF94A3B8),
                 height = 120.dp
             )
         }
 
+        // Single vs double
+        ChartCard(title = "⚖️ 单工 vs 双工") {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PairStatCard(
+                    "单工",
+                    annual.singleDays,
+                    annual.singleIncome,
+                    Color(0xFFECFDF5),
+                    Color(0xFF059669),
+                    Modifier.weight(1f)
+                )
+                PairStatCard(
+                    "双工",
+                    annual.doubleDays,
+                    annual.doubleIncome,
+                    Color(0xFFF3E8FF),
+                    Color(0xFF7C3AED),
+                    Modifier.weight(1f)
+                )
+            }
+            if (annual.singleDays > 0 && annual.doubleDays > 0) {
+                Spacer(Modifier.height(8.dp))
+                val singleAvg = annual.singleIncome / annual.singleDays
+                val doubleAvg = annual.doubleIncome / annual.doubleDays
+                val diff = doubleAvg - singleAvg
+                Text(
+                    if (diff >= 0)
+                        "双工日日均比单工高 HK$ ${moneyText(diff)}"
+                    else
+                        "单工日日均比双工高 HK$ ${moneyText(-diff)}",
+                    fontSize = 10.sp,
+                    color = Color(0xFF64748B)
+                )
+            }
+            Spacer(Modifier.height(5.dp))
+            Text(
+                "单工 = 当天只上 1 个班次；双工 = 当天上 2 个或以上班次",
+                fontSize = 9.sp,
+                color = Color(0xFF94A3B8)
+            )
+        }
+
+        // Streak & concentration
+        ChartCard(title = "🏆 连续与集中度") {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SmallStatCard(
+                    "最长连续开工",
+                    "${annual.maxWorkStreak} 天",
+                    annual.maxWorkStreakRange,
+                    Color(0xFFECFDF5),
+                    Color(0xFF059669),
+                    Modifier.weight(1f)
+                )
+                SmallStatCard(
+                    "最长连续休息",
+                    "${annual.maxRestStreak} 天",
+                    annual.maxRestStreakRange,
+                    Color(0xFFEFF6FF),
+                    Color(0xFF2563EB),
+                    Modifier.weight(1f)
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = Color(0xFFF5F3FF),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(10.dp)) {
+                    Text(
+                        "🎯 收入集中度",
+                        fontSize = 10.sp,
+                        color = Color(0xFF7C3AED)
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        "前 ${annual.top20Days} 个高收入日贡献 ${String.format(Locale.US, "%.1f", annual.top20Share)}% 的收入",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF6D28D9)
+                    )
+                }
+            }
+            Spacer(Modifier.height(5.dp))
+            Text(
+                "「连续」按自然日计算；当天有任意收入记录即算开工",
+                fontSize = 9.sp,
+                color = Color(0xFF94A3B8)
+            )
+        }
+
+        // Half-year & weekday/weekend
+        ChartCard(title = "🗓️ 半年与工作日/周末") {
+            Text("上下半年", fontSize = 10.sp, color = Color(0xFF64748B))
+            ShareRow("上半年", annual.h1Days, annual.h1Income, totalIncome, Color(0xFF3B82F6))
+            ShareRow("下半年", annual.h2Days, annual.h2Income, totalIncome, Color(0xFFF59E0B))
+            Spacer(Modifier.height(8.dp))
+            Text("工作日 vs 周末", fontSize = 10.sp, color = Color(0xFF64748B))
+            ShareRow("平日", annual.weekdayDays, annual.weekdayIncome, totalIncome, Color(0xFF10B981))
+            ShareRow("周末", annual.weekendDays, annual.weekendIncome, totalIncome, Color(0xFFEC4899))
+        }
+
+        // Quarterly summary
+        ChartCard(title = "📊 季度总结") {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (q in 0..3) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFFF8FAFC))
+                            .padding(vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            "Q${q + 1}",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = incomeColors[q % incomeColors.size]
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            "HK$ ${moneyText(annual.quarterlyIncome[q])}",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color(0xFF1F2937)
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            "${annual.quarterlyWorkDays[q]} 天",
+                            fontSize = 9.sp,
+                            color = Color(0xFF94A3B8)
+                        )
+                    }
+                }
+            }
+        }
+
         IndustryCard(stats)
         CompanyCard(stats)
-        WeekdayCard(items)
         TopDaysCard(items)
         CompanyHourlyCard(items)
         ShiftCard(items, stats)
         StabilityCard(items)
         HourlyTrendCard(items)
+    }
+}
+
+@Composable
+private fun PairStatCard(
+    label: String,
+    days: Int,
+    income: Double,
+    bg: Color,
+    textColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(bg)
+            .padding(10.dp)
+    ) {
+        Text(label, fontSize = 10.sp, color = textColor)
+        Spacer(Modifier.height(3.dp))
+        Text("$days 天", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = textColor)
+        Spacer(Modifier.height(2.dp))
+        Text("HK$ ${moneyText(income)}", fontSize = 11.sp, color = textColor)
+    }
+}
+
+@Composable
+private fun SmallStatCard(
+    label: String,
+    value: String,
+    sub: String,
+    bg: Color,
+    textColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(bg)
+            .padding(10.dp)
+    ) {
+        Text(label, fontSize = 10.sp, color = textColor)
+        Spacer(Modifier.height(3.dp))
+        Text(value, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = textColor)
+        if (sub.isNotEmpty()) {
+            Spacer(Modifier.height(2.dp))
+            Text(sub, fontSize = 9.sp, color = textColor.copy(alpha = 0.7f))
+        }
+    }
+}
+
+@Composable
+private fun ShareRow(label: String, days: Int, income: Double, total: Double, color: Color) {
+    val pct = if (total > 0) (income / total).toFloat() else 0f
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, fontSize = 11.sp, color = Color(0xFF64748B))
+            Spacer(Modifier.width(4.dp))
+            Text("$days 天", fontSize = 9.sp, color = Color(0xFF94A3B8))
+            Spacer(Modifier.weight(1f))
+            Text("HK$ ${moneyText(income)}", fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Color(0xFF1F2937))
+        }
+        Spacer(Modifier.height(3.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(Color(0xFFF1F5F9))
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth(pct.coerceIn(0f, 1f))
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(color)
+            )
+        }
     }
 }
 
