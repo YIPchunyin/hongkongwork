@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -86,6 +86,12 @@ export default function IncomePage() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [fetching, setFetching] = useState(true);
   const [page, setPage] = useState(1);
+
+  // 加载进度：拉取期间平滑逼近 95%，完成后跳到 100%
+  const [loader, setLoader] = useState<{ show: boolean; pct: number }>({ show: false, pct: 0 });
+  const loaderShowTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const loaderTick = useRef<ReturnType<typeof setInterval> | null>(null);
+  const loaderHideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Add/Edit modal
   const [showModal, setShowModal] = useState(false);
@@ -174,8 +180,51 @@ export default function IncomePage() {
   const monthKey = month ? year + '-' + String(month).padStart(2, '0') : String(year);
   const monthLabel = month ? year + "年" + String(month).padStart(2, "0") + "月" : year + "年 (全年)";
 
+  const startLoader = () => {
+    if (loaderHideTimer.current) {
+      clearTimeout(loaderHideTimer.current);
+      loaderHideTimer.current = null;
+    }
+    // 已经有进度条在跑就不重启
+    if (loaderShowTimer.current || loaderTick.current) return;
+
+    // 请求很快的话不闪一下进度层，超过 150ms 才显示
+    loaderShowTimer.current = setTimeout(() => {
+      loaderShowTimer.current = null;
+      setLoader({ show: true, pct: 6 });
+      loaderTick.current = setInterval(() => {
+        setLoader((l) => {
+          if (!l.show || l.pct >= 95) return l;
+          return { ...l, pct: Math.min(95, l.pct + Math.max(0.7, (95 - l.pct) * 0.07)) };
+        });
+      }, 90);
+    }, 150);
+  };
+
+  const finishLoader = () => {
+    if (loaderShowTimer.current) {
+      clearTimeout(loaderShowTimer.current);
+      loaderShowTimer.current = null;
+      return;
+    }
+    if (!loaderTick.current) return;
+    clearInterval(loaderTick.current);
+    loaderTick.current = null;
+    setLoader({ show: true, pct: 100 });
+    loaderHideTimer.current = setTimeout(() => setLoader({ show: false, pct: 0 }), 450);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (loaderShowTimer.current) clearTimeout(loaderShowTimer.current);
+      if (loaderTick.current) clearInterval(loaderTick.current);
+      if (loaderHideTimer.current) clearTimeout(loaderHideTimer.current);
+    };
+  }, []);
+
   const fetchIncomes = useCallback(async () => {
     setFetching(true);
+    startLoader();
     try {
       const res = await cachedFetch('/api/income?year=' + (year || '') + '&month=' + (month ? String(month) : '') + '&page=' + page + '&limit=2000' + (industryFilter ? '&industry=' + encodeURIComponent(industryFilter) : ''));
       
@@ -183,7 +232,7 @@ export default function IncomePage() {
         setIncomes(res.data.items);
         setStats(res.data.stats);
       }
-    } catch {} finally { setFetching(false); }
+    } catch {} finally { setFetching(false); finishLoader(); }
   }, [year, month, page, industryFilter]);
 
   useEffect(() => { if (user) fetchIncomes(); }, [user, fetchIncomes]);
@@ -404,8 +453,41 @@ export default function IncomePage() {
 
   ] : [];
 
+  const progressPct = Math.round(loader.show ? loader.pct : loading ? 8 : 0);
+  const progressVisible = loader.show || loading;
+
   return (
     <div className="bg-gradient-to-br from-slate-50 via-white to-emerald-50/40 pb-20">
+      {progressVisible && (
+        <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-gradient-to-br from-slate-50 via-white to-emerald-50/70">
+          <div className="relative flex h-44 w-44 items-center justify-center">
+            <svg viewBox="0 0 120 120" className="h-44 w-44 -rotate-90">
+              <defs>
+                <linearGradient id="incomeProgressGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor="#10B981" />
+                  <stop offset="100%" stopColor="#059669" />
+                </linearGradient>
+              </defs>
+              <circle cx="60" cy="60" r="52" fill="none" stroke="#E5E7EB" strokeWidth="10" />
+              <circle
+                cx="60" cy="60" r="52" fill="none"
+                stroke="url(#incomeProgressGrad)" strokeWidth="10" strokeLinecap="round"
+                strokeDasharray={2 * Math.PI * 52}
+                strokeDashoffset={2 * Math.PI * 52 * (1 - progressPct / 100)}
+                style={{ transition: 'stroke-dashoffset .12s linear' }}
+              />
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <span className="text-5xl font-black tabular-nums text-gray-900">
+                {progressPct}<span className="text-2xl font-bold text-gray-400">%</span>
+              </span>
+              <span className="mt-0.5 text-[10px] font-medium tracking-widest text-gray-400">LOADING</span>
+            </div>
+          </div>
+          <p className="mt-5 text-base font-bold text-gray-700">正在加载收入数据…</p>
+          <p className="mt-1 text-[11px] text-gray-400">正在汇总本月账单与统计，请稍候</p>
+        </div>
+      )}
       {/* Wave reveal overlay */}
       <div className="fixed inset-0 z-50 bg-[#f9fafb] animate-wave-reveal pointer-events-none" />
       {/* Aurora backgrounds */}
