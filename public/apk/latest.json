@@ -1,7 +1,7 @@
 {
-  "versionCode": 13,
-  "versionName": "1.5.7",
-  "notes": "全年统计补上「每月休息天数」：12 个月休息天数/总天数/休息率进度条 + 每月单工/双工天数 + 全年单双工汇总",
+  "versionCode": 14,
+  "versionName": "1.5.8",
+  "notes": "登录界面按 Lucian UX/UI #403 重做：浮动标签、密码眼睛动画、错误抖动红线、登录按钮收起为加载/成功打勾；配色映射到应用主题",
   "url": "https://hongkongwork.duckdns.org/apk/suishouhk.apk",
-  "publishedAt": "2026-12-17T00:25:29"
+  "publishedAt": "2026-12-17T00:32:34"
 }
