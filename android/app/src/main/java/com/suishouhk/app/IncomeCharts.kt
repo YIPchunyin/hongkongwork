@@ -873,3 +873,181 @@ private fun CumulativeCard(items: List<IncomeItem>, year: Int, month: Int) {
         }
     }
 }
+
+@Composable
+internal fun IncomeAnnualSection(items: List<IncomeItem>, stats: IncomeStats?, year: Int) {
+    val today = LocalDate.now()
+    val isCurrentYear = year == today.year
+    val totalDays = if (isCurrentYear) today.dayOfYear else LocalDate.of(year, 12, 31).dayOfYear
+    val daySet = items.map { it.day }.filter { it.length >= 10 && it.startsWith("$year-") }.toSet()
+    val workDays = daySet.size
+    val restDays = (totalDays - workDays).coerceAtLeast(0)
+    val attendance = if (totalDays > 0) workDays * 100.0 / totalDays else 0.0
+    val totalIncome = stats?.totalIncome ?: 0.0
+    val totalHours = stats?.totalHours ?: 0.0
+    val avgMonthly = totalIncome / 12.0
+    val avgDaily = if (workDays > 0) totalIncome / workDays else 0.0
+
+    var bestMonth = 0
+    var bestMonthIncome = 0.0
+    for (m in 1..12) {
+        val v = stats?.monthlyTotals?.get(String.format(Locale.US, "%d-%02d", year, m)) ?: 0.0
+        if (v > bestMonthIncome) {
+            bestMonthIncome = v
+            bestMonth = m
+        }
+    }
+    val monthLabels = (1..12).map { "${it}月" }
+    val monthlyValues = (1..12).map { m ->
+        (stats?.monthlyTotals?.get(String.format(Locale.US, "%d-%02d", year, m)) ?: 0.0).toFloat()
+    }
+    val monthlyMonthDays = remember(items) {
+        val map = linkedMapOf<Int, MutableSet<String>>()
+        for (i in items) {
+            if (i.day.length < 10) continue
+            val m = i.day.substring(5, 7).toIntOrNull() ?: continue
+            map.getOrPut(m) { mutableSetOf() }.add(i.day)
+        }
+        (1..12).map { (map[it]?.size ?: 0).toFloat() }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Hero
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp))
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color(0xFF059669), Color(0xFF10B981), Color(0xFF0D9488))
+                    )
+                )
+                .padding(18.dp)
+        ) {
+            Column {
+                Text(
+                    "$year 年度报告",
+                    color = Color.White.copy(alpha = 0.8f),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "HK$ ${String.format(Locale.US, "%,.2f", totalIncome)}",
+                    color = Color.White,
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Black
+                )
+                Spacer(Modifier.height(2.dp))
+                Text("本年总收入", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AnnualHeroBox("$workDays", "工作天数", Modifier.weight(1f))
+                    AnnualHeroBox("$restDays", "休息天数", Modifier.weight(1f))
+                    AnnualHeroBox(
+                        String.format(Locale.US, "%.0f%%", attendance),
+                        "出勤率",
+                        Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            AnnualMetricCard(
+                "⏱️ 总工时",
+                String.format(Locale.US, "%.1f h", totalHours),
+                null,
+                Modifier.weight(1f)
+            )
+            AnnualMetricCard(
+                "📊 月均收入",
+                "HK$ ${moneyText(avgMonthly)}",
+                null,
+                Modifier.weight(1f)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            AnnualMetricCard(
+                "💰 日均收入",
+                "HK$ ${moneyText(avgDaily)}",
+                null,
+                Modifier.weight(1f)
+            )
+            AnnualMetricCard(
+                "🏆 最佳月",
+                if (bestMonth > 0) "${bestMonth}月" else "—",
+                if (bestMonth > 0) "HK$ ${moneyText(bestMonthIncome)}" else null,
+                Modifier.weight(1f)
+            )
+        }
+
+        ChartCard(title = "📈 月度收入趋势") {
+            MiniBars(
+                values = monthlyValues,
+                labels = monthLabels,
+                colors = monthlyValues.mapIndexed { i, v ->
+                    if (i + 1 == bestMonth && v > 0f) Color(0xFFF59E0B) else Color(0xFF10B981)
+                },
+                height = 130.dp
+            )
+        }
+        ChartCard(title = "📅 每月工作天数") {
+            MiniBars(
+                values = monthlyMonthDays,
+                labels = monthLabels,
+                colors = monthlyMonthDays.map { Color(0xFF3B82F6) },
+                height = 120.dp
+            )
+        }
+
+        IndustryCard(stats)
+        CompanyCard(stats)
+        WeekdayCard(items)
+        TopDaysCard(items)
+        CompanyHourlyCard(items)
+        ShiftCard(items, stats)
+        StabilityCard(items)
+        HourlyTrendCard(items)
+    }
+}
+
+@Composable
+private fun AnnualHeroBox(value: String, label: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.White.copy(alpha = 0.12f))
+            .padding(vertical = 9.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(value, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(2.dp))
+        Text(label, color = Color.White.copy(alpha = 0.7f), fontSize = 9.sp)
+    }
+}
+
+@Composable
+private fun AnnualMetricCard(
+    title: String,
+    value: String,
+    sub: String?,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, Color(0xFFE7ECF3)),
+        modifier = modifier
+    ) {
+        Column(Modifier.padding(12.dp)) {
+            Text(title, fontSize = 10.sp, color = Color(0xFF94A3B8))
+            Spacer(Modifier.height(4.dp))
+            Text(value, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
+            if (sub != null) {
+                Spacer(Modifier.height(2.dp))
+                Text(sub, fontSize = 9.sp, color = Color(0xFF94A3B8))
+            }
+        }
+    }
+}

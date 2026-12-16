@@ -1,7 +1,7 @@
 {
-  "versionCode": 6,
-  "versionName": "1.5.0",
-  "notes": "本次更新：\n· 收入模块改用 Compose + Material3 重做\n· 完整月历（公司色块、月亮）、半月收入、行业分布、公司收入、时薪走势、星期分布、最高收入日、公司时薪对比、班次分布、日薪稳定度、累计走势\n· 新增/编辑底部弹层：模板补记 + 新类型\n· 风格对齐网站收入页",
+  "versionCode": 7,
+  "versionName": "1.5.1",
+  "notes": "修复收入页：日历高度收紧；恢复「显示数据分析图表」点击展开；新增全年统计报告；修复模板卡片勾选框错位/文字截断",
   "url": "https://hongkongwork.duckdns.org/apk/suishouhk.apk",
-  "publishedAt": "2026-12-16T23:16:39"
+  "publishedAt": "2026-12-16T23:27:46"
 }

@@ -128,11 +128,13 @@ private fun parseStats(s: JSONObject?): IncomeStats {
 suspend fun loadIncome(
     context: Context,
     year: Int,
-    month: Int,
+    month: Int?,
     industry: String?
 ): IncomeResult? {
     return try {
-        val path = "/api/income?year=$year&month=$month&page=1&limit=2000" +
+        val path = "/api/income?year=$year" +
+                (month?.let { "&month=$it" } ?: "") +
+                "&page=1&limit=2000" +
                 (industry?.let { "&industry=" + Uri.encode(it) } ?: "")
         val json = Api.request(context, "GET", path, null)
         if (!json.optBoolean("success")) return null

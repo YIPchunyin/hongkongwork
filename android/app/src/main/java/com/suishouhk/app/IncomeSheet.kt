@@ -4,6 +4,7 @@ import android.app.DatePickerDialog
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -21,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -505,15 +508,16 @@ private fun PatternCard(
 ) {
     val base = incomeCompanyColor(pattern.company)
     val shape = RoundedCornerShape(10.dp)
-    Box(
+    Row(
         modifier = modifier
-            .height(62.dp)
+            .height(64.dp)
             .clip(shape)
             .background(base.copy(alpha = if (selected) 0.12f else 0.05f))
             .clickable(onClick = onAddOne)
-            .padding(start = 8.dp, top = 7.dp, end = 30.dp, bottom = 6.dp)
+            .padding(start = 8.dp, top = 6.dp, end = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Column {
+        Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier
@@ -537,23 +541,34 @@ private fun PatternCard(
                 "${pattern.shift} · $${moneyText(pattern.amount)}" +
                         if (recorded > 0) " · 已记" else "",
                 fontSize = 9.sp,
+                lineHeight = 11.sp,
                 color = if (recorded > 0) Color(0xFFD97706) else Color(0xFF94A3B8),
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }
+        Spacer(Modifier.width(4.dp))
         Box(
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 4.dp)
-        ) {
-            Checkbox(
-                checked = selected,
-                onCheckedChange = { onToggle() },
-                colors = CheckboxDefaults.colors(
-                    checkedColor = base,
-                    uncheckedColor = base.copy(alpha = 0.5f),
-                    checkmarkColor = Color.White
+            modifier = Modifier
+                .size(24.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(if (selected) base else Color.White)
+                .border(
+                    1.5.dp,
+                    if (selected) base else base.copy(alpha = 0.5f),
+                    RoundedCornerShape(6.dp)
                 )
-            )
+                .clickable(onClick = onToggle),
+            contentAlignment = Alignment.Center
+        ) {
+            if (selected) {
+                Icon(
+                    Icons.Filled.Check,
+                    contentDescription = "取消选择",
+                    tint = Color.White,
+                    modifier = Modifier.size(15.dp)
+                )
+            }
         }
     }
 }

@@ -57,6 +57,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -76,7 +80,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.util.Locale
 
-private val DayCellHeight = 80.dp
+private val DayCellHeight = 62.dp
 private val CalendarGap = 3.dp
 
 private data class DayBar(val company: String, val amount: Double)
@@ -127,6 +131,8 @@ internal fun IncomeScreen(activity: ComponentActivity) {
     var pendingDelete by remember { mutableStateOf<IncomeItem?>(null) }
     var sheetOpen by remember { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<IncomeItem?>(null) }
+    var yearMode by remember { mutableStateOf(false) }
+    var showCharts by remember { mutableStateOf(false) }
     val hasToken = remember { Api.token(context).isNotEmpty() }
 
     fun toast(msg: String) {
@@ -159,11 +165,11 @@ internal fun IncomeScreen(activity: ComponentActivity) {
         return
     }
 
-    LaunchedEffect(year, month, industryFilter, refreshKey) {
+    LaunchedEffect(year, month, industryFilter, refreshKey, yearMode) {
         loading = true
         failed = false
         val result = withContext(Dispatchers.IO) {
-            loadIncome(context, year, month, industryFilter)
+            loadIncome(context, year, if (yearMode) null else month, industryFilter)
         }
         if (result != null) {
             items = result.items
@@ -185,11 +191,20 @@ internal fun IncomeScreen(activity: ComponentActivity) {
                 .padding(top = 10.dp, bottom = 90.dp)
         ) {
             IncomeMonthBar(
-                year = year,
-                month = month,
-                onPrev = { moveMonth(-1) },
-                onNext = { moveMonth(1) },
-                onYear = { toast("年度报告下一步做") }
+                title = if (yearMode) "${year}年" else String.format(Locale.US, "%d年%02d月", year, month),
+                toggleLabel = if (yearMode) "月度" else "全年",
+                onPrev = {
+                    if (yearMode) year-- else moveMonth(-1)
+                    selectedDay = null
+                },
+                onNext = {
+                    if (yearMode) year++ else moveMonth(1)
+                    selectedDay = null
+                },
+                onToggle = {
+                    yearMode = !yearMode
+                    selectedDay = null
+                }
             )
             if (loading) {
                 Spacer(Modifier.height(4.dp))
@@ -199,49 +214,41 @@ internal fun IncomeScreen(activity: ComponentActivity) {
                     trackColor = Color(0xFFE2E8F0)
                 )
             }
-            Spacer(Modifier.height(8.dp))
-            StatsGrid(
-                items = items,
-                stats = stats,
-                year = year,
-                month = month,
-                today = now,
-                showAmount = showAmount
-            )
-            Spacer(Modifier.height(12.dp))
-            CalendarCard(
-                year = year,
-                month = month,
-                items = items,
-                showAmount = showAmount,
-                industryFilter = industryFilter,
-                onFilterChange = { industryFilter = it },
-                onToggleAmount = { showAmount = !showAmount },
-                onDayClick = { selectedDay = it }
-            )
-            Spacer(Modifier.height(12.dp))
-            if (loading && items.isEmpty() && !failed) {
-                Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = BrandEmerald)
-                }
-            } else if (failed) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, Color(0xFFE7ECF3)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        Modifier.padding(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text("加载失败", fontSize = 13.sp, color = Muted)
-                        Spacer(Modifier.height(8.dp))
-                        TextButton(onClick = { refreshKey++ }) { Text("重试") }
-                    }
+            if (yearMode) {
+                Spacer(Modifier.height(8.dp))
+                when {
+                    loading && items.isEmpty() && !failed -> IncomeLoadingBlock()
+                    failed -> IncomeLoadError { refreshKey++ }
+                    else -> IncomeAnnualSection(items, stats, year)
                 }
             } else {
-                IncomeChartsSection(items, stats, year, month, industryFilter)
+                Spacer(Modifier.height(8.dp))
+                StatsGrid(
+                    items = items,
+                    stats = stats,
+                    year = year,
+                    month = month,
+                    today = now,
+                    showAmount = showAmount
+                )
+                Spacer(Modifier.height(12.dp))
+                CalendarCard(
+                    year = year,
+                    month = month,
+                    items = items,
+                    showAmount = showAmount,
+                    industryFilter = industryFilter,
+                    onFilterChange = { industryFilter = it },
+                    onToggleAmount = { showAmount = !showAmount },
+                    onDayClick = { selectedDay = it }
+                )
+                Spacer(Modifier.height(12.dp))
+                when {
+                    loading && items.isEmpty() && !failed -> IncomeLoadingBlock()
+                    failed -> IncomeLoadError { refreshKey++ }
+                    !showCharts -> IncomeChartsToggle { showCharts = true }
+                    else -> IncomeChartsSection(items, stats, year, month, industryFilter)
+                }
             }
         }
 
@@ -332,7 +339,70 @@ internal fun IncomeScreen(activity: ComponentActivity) {
 }
 
 @Composable
-private fun IncomeMonthBar(year: Int, month: Int, onPrev: () -> Unit, onNext: () -> Unit, onYear: () -> Unit) {
+private fun IncomeLoadingBlock() {
+    Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator(color = BrandEmerald)
+    }
+}
+
+@Composable
+private fun IncomeLoadError(onRetry: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, Color(0xFFE7ECF3)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            Modifier.padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("加载失败", fontSize = 13.sp, color = Muted)
+            Spacer(Modifier.height(8.dp))
+            TextButton(onClick = onRetry) { Text("重试") }
+        }
+    }
+}
+
+@Composable
+private fun IncomeChartsToggle(onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color.White)
+            .drawBehind {
+                drawRoundRect(
+                    color = Color(0xFFE2E8F0),
+                    style = Stroke(
+                        width = 1.5.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(
+                            floatArrayOf(6.dp.toPx(), 4.dp.toPx())
+                        )
+                    ),
+                    cornerRadius = CornerRadius(18.dp.toPx())
+                )
+            }
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            "📊 显示数据分析图表",
+            fontSize = 13.sp,
+            color = Color(0xFF9CA3AF)
+        )
+    }
+}
+
+@Composable
+private fun IncomeMonthBar(
+    title: String,
+    toggleLabel: String,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+    onToggle: () -> Unit
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -351,7 +421,7 @@ private fun IncomeMonthBar(year: Int, month: Int, onPrev: () -> Unit, onNext: ()
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = String.format(Locale.US, "%d年%02d月", year, month),
+                text = title,
                 color = Color.White,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold
@@ -360,10 +430,10 @@ private fun IncomeMonthBar(year: Int, month: Int, onPrev: () -> Unit, onNext: ()
             Surface(
                 shape = RoundedCornerShape(30.dp),
                 color = Color.White.copy(alpha = 0.2f),
-                modifier = Modifier.clickable(onClick = onYear)
+                modifier = Modifier.clickable(onClick = onToggle)
             ) {
                 Text(
-                    "全年",
+                    toggleLabel,
                     color = Color.White,
                     fontSize = 11.sp,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
