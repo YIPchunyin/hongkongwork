@@ -26,6 +26,7 @@ gradle --no-daemon assembleDebug
 
 mkdir -p ../public/apk
 cp app/build/outputs/apk/debug/app-debug.apk ../public/apk/suishouhk.apk
+mkdir -p /sdcard/Download/DSH-Go && cp app/build/outputs/apk/debug/app-debug.apk /sdcard/Download/DSH-Go/suishouhk-debug.apk
 
 python3 - "$NOTES" <<'PY'
 import json, sys, re, io, datetime

@@ -1,7 +1,7 @@
 {
-  "versionCode": 4,
-  "versionName": "1.3.0",
-  "notes": "本次更新：\n· 应用内自动更新\n· 收入页：新增弹层高度按内容自适应\n· 修复日历色条文字看不见、日期与文字重叠\n· 统计卡元素对齐优化",
+  "versionCode": 5,
+  "versionName": "1.4.0",
+  "notes": "本次更新：\n· 升级到 Kotlin + Jetpack Compose + Material 3\n· 登录页用 Compose + Material3 全新重做\n· 首页用 Compose + Material3 重做（卡片、底部导航更强）\n· 收入页暂时沿用原界面，下一步换成 Compose",
   "url": "https://hongkongwork.duckdns.org/apk/suishouhk.apk",
-  "publishedAt": "2026-12-16T22:41:10"
+  "publishedAt": "2026-12-16T22:55:10"
 }
