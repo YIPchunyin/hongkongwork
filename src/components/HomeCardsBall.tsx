@@ -1,70 +1,39 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import {
+  HOME_CARDS,
+  HOME_CARDS_EVENT,
+  loadHomeCardOrder,
+  saveHomeCardOrder,
+  type HomeCardId,
+} from '@/lib/homeCards';
 
-export interface QuickLink {
-  href: string;
-  label: string;
-  icon: string;
-}
-
-export const DEFAULT_QUICK_LINKS: QuickLink[] = [
-  { href: '/notes', label: '记事本', icon: '📝' },
-  { href: '/expenses', label: '杂费', icon: '💸' },
-  { href: '/income', label: '收入', icon: '💰' },
-  { href: '/stocks', label: '股票', icon: '📈' },
-  { href: '/screen', label: '选股', icon: '🎯' },
-  { href: '/quant', label: '量化', icon: '🧮' },
-  { href: '/wuyue.html', label: '五岳登山', icon: '⛰️' },
-  { href: '/holo', label: '3D 闪卡', icon: '✨' },
-];
-
-const STORAGE_KEY = 'hk-quick-links-order-v1';
-
-/** 首页快捷入口：收进左下角悬浮球，点开竖向列表，可编辑顺序 */
-export default function QuickLinksBall() {
+/** 首页悬浮球：列出首页卡片，点开竖向展开，可编辑首页卡片顺序 */
+export default function HomeCardsBall() {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [items, setItems] = useState<QuickLink[]>(DEFAULT_QUICK_LINKS);
+  const [order, setOrder] = useState<HomeCardId[]>(() => HOME_CARDS.map((c) => c.id));
 
-  // 读取本地保存的顺序，兼容以后新增的入口
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
-      const saved: { href?: string }[] = JSON.parse(raw);
-      if (!Array.isArray(saved)) return;
-      const byHref = new Map(DEFAULT_QUICK_LINKS.map((l) => [l.href, l]));
-      const ordered: QuickLink[] = [];
-      saved.forEach((s) => {
-        const hit = s && typeof s.href === 'string' ? byHref.get(s.href) : undefined;
-        if (hit && !ordered.includes(hit)) ordered.push(hit);
-      });
-      DEFAULT_QUICK_LINKS.forEach((l) => {
-        if (!ordered.includes(l)) ordered.push(l);
-      });
-      setItems(ordered);
-    } catch {
-      /* localStorage 不可用时用默认顺序 */
-    }
+    const sync = () => setOrder(loadHomeCardOrder());
+    sync();
+    window.addEventListener(HOME_CARDS_EVENT, sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener(HOME_CARDS_EVENT, sync);
+      window.removeEventListener('storage', sync);
+    };
   }, []);
-
-  const save = (next: QuickLink[]) => {
-    setItems(next);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next.map((l) => ({ href: l.href }))));
-    } catch {
-      /* 忽略 */
-    }
-  };
 
   const move = (idx: number, dir: -1 | 1) => {
     const target = idx + dir;
-    if (target < 0 || target >= items.length) return;
-    const next = [...items];
+    if (target < 0 || target >= order.length) return;
+    const next = [...order];
     [next[idx], next[target]] = [next[target], next[idx]];
-    save(next);
+    setOrder(next);
+    saveHomeCardOrder(next);
   };
 
   const close = () => {
@@ -72,7 +41,7 @@ export default function QuickLinksBall() {
     setEditing(false);
   };
 
-  const orderedKeys = useMemo(() => items.map((i) => i.href).join(','), [items]);
+  const defOf = (id: HomeCardId) => HOME_CARDS.find((c) => c.id === id)!;
 
   return (
     <>
@@ -85,7 +54,7 @@ export default function QuickLinksBall() {
         {open && (
           <div className="mb-2 w-60 overflow-hidden rounded-2xl border border-gray-100 bg-white/95 p-2 shadow-2xl backdrop-blur-xl">
             <div className="flex items-center justify-between px-1.5 pb-1.5 pt-0.5">
-              <span className="text-[11px] font-bold text-gray-500">快捷入口</span>
+              <span className="text-[11px] font-bold text-gray-500">首页卡片</span>
               <button
                 type="button"
                 onClick={() => setEditing((v) => !v)}
@@ -99,7 +68,8 @@ export default function QuickLinksBall() {
             </div>
 
             <div className="space-y-0.5">
-              {items.map((q, idx) => {
+              {order.map((id, idx) => {
+                const q = defOf(id);
                 const inner = (
                   <>
                     <span className="text-base leading-none">{q.icon}</span>
@@ -107,10 +77,7 @@ export default function QuickLinksBall() {
                   </>
                 );
                 return editing ? (
-                  <div
-                    key={q.href}
-                    className="flex items-center gap-2 rounded-xl bg-gray-50 px-2.5 py-2"
-                  >
+                  <div key={id} className="flex items-center gap-2 rounded-xl bg-gray-50 px-2.5 py-2">
                     {inner}
                     <div className="ml-auto flex items-center gap-1">
                       <button
@@ -125,7 +92,7 @@ export default function QuickLinksBall() {
                       <button
                         type="button"
                         aria-label={`下移 ${q.label}`}
-                        disabled={idx === items.length - 1}
+                        disabled={idx === order.length - 1}
                         onClick={() => move(idx, 1)}
                         className="flex h-7 w-7 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 disabled:opacity-30"
                       >
@@ -135,7 +102,7 @@ export default function QuickLinksBall() {
                   </div>
                 ) : q.href.endsWith('.html') ? (
                   <a
-                    key={q.href}
+                    key={id}
                     href={q.href}
                     onClick={close}
                     className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 transition-colors hover:bg-emerald-50 active:bg-emerald-100"
@@ -144,7 +111,7 @@ export default function QuickLinksBall() {
                   </a>
                 ) : (
                   <Link
-                    key={q.href}
+                    key={id}
                     href={q.href}
                     onClick={close}
                     className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 transition-colors hover:bg-emerald-50 active:bg-emerald-100"
