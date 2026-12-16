@@ -1,7 +1,7 @@
 {
-  "versionCode": 10,
-  "versionName": "1.5.4",
-  "notes": "改用 release 正式版构建，关闭调试开销，改善滑动卡顿",
+  "versionCode": 11,
+  "versionName": "1.5.5",
+  "notes": "首页卡片全面修复：天气/地铁/汇率改后台请求并自动刷新；卡片可点开详情；新增天气详情、地铁全部班次、汇率走势图；巴士搜索/收藏/实时到站；首页收藏显示",
   "url": "https://hongkongwork.duckdns.org/apk/suishouhk.apk",
-  "publishedAt": "2026-12-17T00:02:01"
+  "publishedAt": "2026-12-17T00:14:22"
 }

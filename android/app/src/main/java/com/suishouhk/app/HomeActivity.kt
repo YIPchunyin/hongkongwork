@@ -74,27 +74,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import org.json.JSONObject
 import java.util.Calendar
-
-private data class WeatherUi(
-    val district: String,
-    val temp: String,
-    val cond: String,
-    val rain: String
-)
-
-private data class MtrUi(
-    val station: String,
-    val distance: String,
-    val lines: String,
-    val next: String
-)
-
-private data class ExchangeUi(
-    val value: String,
-    val sub: String
-)
 
 class HomeActivity : ComponentActivity() {
 
@@ -217,7 +197,12 @@ private fun HomeScreen(activity: ComponentActivity) {
     var weather by remember { mutableStateOf<WeatherUi?>(null) }
     var mtr by remember { mutableStateOf<MtrUi?>(null) }
     var exchange by remember { mutableStateOf<ExchangeUi?>(null) }
-    var loading by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(true) }
+    var showWeather by remember { mutableStateOf(false) }
+    var showMtr by remember { mutableStateOf(false) }
+    var showExchange by remember { mutableStateOf(false) }
+    var showBus by remember { mutableStateOf(false) }
+    var busFavorites by remember { mutableStateOf(loadBusFavorites(context)) }
 
     val permissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -252,6 +237,7 @@ private fun HomeScreen(activity: ComponentActivity) {
         }
     }
 
+    // 首次加载 / 手动刷新：三张数据卡片并行请求（网络在 IO 线程）
     LaunchedEffect(locationReady, refreshKey) {
         if (!locationReady) return@LaunchedEffect
         loading = true
@@ -267,6 +253,24 @@ private fun HomeScreen(activity: ComponentActivity) {
             exchange = e.await()
         }
         loading = false
+    }
+
+    // 地铁到站每 30 秒自动刷新（和网站一致）
+    LaunchedEffect(locationReady, lat, lng) {
+        if (!locationReady) return@LaunchedEffect
+        while (true) {
+            kotlinx.coroutines.delay(30_000)
+            fetchMtr(context, lat, lng)?.let { mtr = it }
+        }
+    }
+
+    // 汇率每 5 分钟自动刷新
+    LaunchedEffect(locationReady) {
+        if (!locationReady) return@LaunchedEffect
+        while (true) {
+            kotlinx.coroutines.delay(300_000)
+            fetchExchange(context)?.let { exchange = it }
+        }
     }
 
     val date = remember {
@@ -287,24 +291,32 @@ private fun HomeScreen(activity: ComponentActivity) {
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            WeatherCard(weather, loading, Modifier.weight(1f))
-            ExchangeCard(exchange, loading, Modifier.weight(1f))
+            WeatherCard(weather, loading, Modifier.weight(1f)) { showWeather = true }
+            ExchangeCard(exchange, loading, Modifier.weight(1f)) { showExchange = true }
         }
         Spacer(Modifier.height(12.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            MtrCard(mtr, loading, Modifier.weight(1f))
-            BusCard(Modifier.weight(1f)) { Toast.makeText(context, "巴士收藏下一步再做", Toast.LENGTH_SHORT).show() }
+            MtrCard(mtr, loading, Modifier.weight(1f)) { showMtr = true }
+            BusCard(busFavorites, Modifier.weight(1f)) { showBus = true }
         }
         Spacer(Modifier.height(12.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            HoloCard(Modifier.weight(1f)) { openUrl(context, Api.BASE + "/holo") }
-            WuyueCard(Modifier.weight(1f)) { openUrl(context, Api.BASE + "/wuyue.html") }
+            HoloCard(Modifier.weight(1f)) {
+                if (!openUrl(context, Api.BASE + "/holo")) {
+                    Toast.makeText(context, "无法打开页面", Toast.LENGTH_SHORT).show()
+                }
+            }
+            WuyueCard(Modifier.weight(1f)) {
+                if (!openUrl(context, Api.BASE + "/wuyue.html")) {
+                    Toast.makeText(context, "无法打开页面", Toast.LENGTH_SHORT).show()
+                }
+            }
         }
         Spacer(Modifier.height(16.dp))
         Row(
@@ -321,6 +333,39 @@ private fun HomeScreen(activity: ComponentActivity) {
                     .padding(horizontal = 10.dp, vertical = 6.dp)
             )
         }
+    }
+
+    if (showWeather) {
+        WeatherDetailDialog(
+            data = weather,
+            loading = loading,
+            onDismiss = { showWeather = false },
+            onRefresh = { refreshKey++ }
+        )
+    }
+    if (showExchange) {
+        ExchangeDetailDialog(
+            current = exchange,
+            onDismiss = { showExchange = false }
+        )
+    }
+    if (showMtr) {
+        MtrDetailDialog(
+            data = mtr,
+            loading = loading,
+            onDismiss = { showMtr = false },
+            onRefresh = { refreshKey++ }
+        )
+    }
+    if (showBus) {
+        BusDialog(
+            favorites = busFavorites,
+            onFavoritesChange = { list ->
+                busFavorites = list
+                saveBusFavorites(context, list)
+            },
+            onDismiss = { showBus = false }
+        )
     }
 }
 
@@ -373,12 +418,13 @@ private fun HomeHeader(date: String, onRefresh: () -> Unit) {
 private fun loadingText(loading: Boolean): String = if (loading) "加载中…" else "获取失败"
 
 @Composable
-private fun WeatherCard(data: WeatherUi?, loading: Boolean, modifier: Modifier = Modifier) {
+private fun WeatherCard(data: WeatherUi?, loading: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
         modifier = modifier
             .height(156.dp)
             .clip(RoundedCornerShape(22.dp))
             .background(Brush.linearGradient(listOf(Color(0xFF3B82F6), Color(0xFF4338CA))))
+            .clickable(onClick = onClick)
             .padding(14.dp)
     ) {
         Column(Modifier.fillMaxSize()) {
@@ -420,13 +466,20 @@ private fun WeatherCard(data: WeatherUi?, loading: Boolean, modifier: Modifier =
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.weight(1f))
-            if (data != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    data.rain,
+                    data?.rain ?: if (loading) "正在加载…" else "点击查看详情",
                     color = Color.White.copy(alpha = 0.8f),
                     fontSize = 10.sp,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(
+                    Icons.Filled.ChevronRight,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.7f),
+                    modifier = Modifier.size(14.dp)
                 )
             }
         }
@@ -434,12 +487,13 @@ private fun WeatherCard(data: WeatherUi?, loading: Boolean, modifier: Modifier =
 }
 
 @Composable
-private fun ExchangeCard(data: ExchangeUi?, loading: Boolean, modifier: Modifier = Modifier) {
+private fun ExchangeCard(data: ExchangeUi?, loading: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
         modifier = modifier
             .height(156.dp)
             .clip(RoundedCornerShape(22.dp))
             .background(Brush.linearGradient(listOf(Color(0xFF10B981), Color(0xFF0F766E))))
+            .clickable(onClick = onClick)
             .padding(14.dp)
     ) {
         Column(Modifier.fillMaxSize()) {
@@ -465,24 +519,34 @@ private fun ExchangeCard(data: ExchangeUi?, loading: Boolean, modifier: Modifier
                 fontWeight = FontWeight.Bold
             )
             Spacer(Modifier.weight(1f))
-            Text(
-                data?.sub ?: loadingText(loading),
-                color = Color.White.copy(alpha = 0.8f),
-                fontSize = 10.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    data?.sub ?: loadingText(loading),
+                    color = Color.White.copy(alpha = 0.8f),
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(
+                    Icons.Filled.ChevronRight,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.7f),
+                    modifier = Modifier.size(14.dp)
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun MtrCard(data: MtrUi?, loading: Boolean, modifier: Modifier = Modifier) {
+private fun MtrCard(data: MtrUi?, loading: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
         modifier = modifier
             .height(156.dp)
             .clip(RoundedCornerShape(22.dp))
             .background(Brush.linearGradient(listOf(Color(0xFFF97316), Color(0xFFDC2626))))
+            .clickable(onClick = onClick)
             .padding(14.dp)
     ) {
         Column(Modifier.fillMaxSize()) {
@@ -524,19 +588,28 @@ private fun MtrCard(data: MtrUi?, loading: Boolean, modifier: Modifier = Modifie
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.weight(1f))
-            Text(
-                data?.next ?: "下一班 --",
-                color = Color.White.copy(alpha = 0.9f),
-                fontSize = 11.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    data?.next ?: "下一班 --",
+                    color = Color.White.copy(alpha = 0.9f),
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(
+                    Icons.Filled.ChevronRight,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.7f),
+                    modifier = Modifier.size(14.dp)
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun BusCard(modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun BusCard(favorites: List<BusFavorite>, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
         modifier = modifier
             .height(156.dp)
@@ -557,33 +630,107 @@ private fun BusCard(modifier: Modifier = Modifier, onClick: () -> Unit) {
                 Text(
                     "巴士",
                     color = Color.White.copy(alpha = 0.9f),
-                    fontSize = 11.sp
+                    fontSize = 11.sp,
+                    modifier = Modifier.weight(1f)
                 )
+                if (favorites.isNotEmpty()) {
+                    Text(
+                        "${favorites.size} 个收藏",
+                        color = Color.White.copy(alpha = 0.65f),
+                        fontSize = 9.sp
+                    )
+                }
             }
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Icon(
-                    Icons.Filled.DirectionsBus,
-                    contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.85f),
-                    modifier = Modifier.size(28.dp)
-                )
+            if (favorites.isEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        Icons.Filled.DirectionsBus,
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.size(26.dp)
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "添加收藏路线",
+                        color = Color.White.copy(alpha = 0.92f),
+                        fontSize = 11.sp
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        "搜索路线查看实时到站",
+                        color = Color.White.copy(alpha = 0.65f),
+                        fontSize = 9.sp
+                    )
+                }
+            } else {
                 Spacer(Modifier.height(4.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    favorites.take(3).forEach { fav ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                fav.route,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(Color.White.copy(alpha = 0.2f))
+                                    .padding(horizontal = 4.dp, vertical = 1.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    fav.destTc,
+                                    fontSize = 10.sp,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    fav.stopName,
+                                    fontSize = 8.sp,
+                                    color = Color.White.copy(alpha = 0.65f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                    if (favorites.size > 3) {
+                        Text(
+                            "+${favorites.size - 3} 更多",
+                            fontSize = 8.sp,
+                            color = Color.White.copy(alpha = 0.6f)
+                        )
+                    }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.weight(1f))
                 Text(
-                    "还没有收藏路线",
-                    color = Color.White.copy(alpha = 0.9f),
-                    fontSize = 11.sp
+                    "查看详情",
+                    fontSize = 9.sp,
+                    color = Color.White.copy(alpha = 0.7f)
                 )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    "收藏后显示到站时间",
-                    color = Color.White.copy(alpha = 0.65f),
-                    fontSize = 9.sp
+                Icon(
+                    Icons.Filled.ChevronRight,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.7f),
+                    modifier = Modifier.size(14.dp)
                 )
             }
         }
@@ -673,10 +820,12 @@ private fun WuyueCard(modifier: Modifier = Modifier, onClick: () -> Unit) {
 
 // ================= 数据 =================
 
-private fun openUrl(context: Context, url: String) {
-    try {
+private fun openUrl(context: Context, url: String): Boolean {
+    return try {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        true
     } catch (_: Exception) {
+        false
     }
 }
 
@@ -703,126 +852,3 @@ private fun lastKnownLocation(context: Context): Pair<Double, Double>? {
     }
 }
 
-private suspend fun fetchWeather(context: Context, lat: Double, lng: Double): WeatherUi? {
-    return try {
-        val json = Api.request(context, "GET", "/api/weather?lat=$lat&lng=$lng", null)
-        if (!json.optBoolean("success")) return null
-        val d = json.getJSONObject("data")
-        val cur = d.getJSONObject("current")
-        val loc = d.getJSONObject("location")
-        val rain = d.optJSONArray("next3Hours")
-        var prob = 0
-        if (rain != null) {
-            for (i in 0 until rain.length()) {
-                val r = rain.optJSONObject(i) ?: continue
-                prob = maxOf(prob, r.optInt("prob", 0))
-            }
-        }
-        val code = cur.optInt("weatherCode", -1)
-        WeatherUi(
-            district = loc.optString("district", "香港"),
-            temp = "${Math.round(cur.optDouble("temperature", 0.0))}°",
-            cond = "${weatherName(code)} · 体感 ${Math.round(cur.optDouble("feelsLike", 0.0))}°",
-            rain = "☔ 3 小时降雨 $prob%"
-        )
-    } catch (_: Exception) {
-        null
-    }
-}
-
-private suspend fun fetchMtr(context: Context, lat: Double, lng: Double): MtrUi? {
-    return try {
-        val json = Api.request(context, "GET", "/api/mtr?lat=$lat&lng=$lng", null)
-        if (!json.optBoolean("success")) return null
-        val d = json.getJSONObject("data")
-        val station = d.getJSONObject("station")
-        val distanceKm = d.optDouble("distanceKm", -1.0)
-        val distance = when {
-            distanceKm < 0 -> ""
-            distanceKm < 1 -> "${Math.round(distanceKm * 1000)}m"
-            else -> String.format("%.1fkm", distanceKm)
-        }
-        val stationLines = station.optJSONArray("lines")
-        val names = mutableListOf<String>()
-        if (stationLines != null) {
-            for (i in 0 until stationLines.length()) {
-                val l = stationLines.optJSONObject(i) ?: continue
-                names.add(l.optString("name", ""))
-            }
-        }
-        var nextText = "暂无班次"
-        val lines = d.optJSONArray("lines")
-        if (lines != null) {
-            for (i in 0 until lines.length()) {
-                val line = lines.optJSONObject(i) ?: continue
-                val up = line.optJSONArray("up")
-                val down = line.optJSONArray("down")
-                val first = when {
-                    up != null && up.length() > 0 -> up.optJSONObject(0)
-                    down != null && down.length() > 0 -> down.optJSONObject(0)
-                    else -> null
-                }
-                if (first != null) {
-                    val ttnt = first.optInt("ttnt", 0)
-                    val eta = if (ttnt <= 0) "即将" else "${ttnt}分"
-                    nextText = "下一班 ${first.optString("dest", "")} $eta"
-                    break
-                }
-            }
-        }
-        MtrUi(
-            station = station.optString("nameTc", "—"),
-            distance = distance,
-            lines = if (names.isNotEmpty()) names.joinToString(" · ") else "—",
-            next = nextText
-        )
-    } catch (_: Exception) {
-        null
-    }
-}
-
-private suspend fun fetchExchange(context: Context): ExchangeUi? {
-    return try {
-        val json = Api.request(context, "GET", "/api/exchange-rate", null)
-        if (!json.optBoolean("success")) return null
-        val d = json.getJSONObject("data")
-        val rate = d.optDouble("hkdToCny", 0.0)
-        val reverse = d.optDouble("cnyToHkd", 0.0)
-        ExchangeUi(
-            value = String.format("¥%.2f", 100 * rate),
-            sub = String.format("1 CNY = %.4f HKD", reverse)
-        )
-    } catch (_: Exception) {
-        null
-    }
-}
-
-private fun weatherName(code: Int): String {
-    return when (code) {
-        0 -> "晴天"
-        1 -> "大致晴朗"
-        2 -> "多云"
-        3 -> "阴天"
-        45 -> "雾"
-        48 -> "雾凇"
-        51 -> "小毛毛雨"
-        53 -> "毛毛雨"
-        55 -> "大毛毛雨"
-        61 -> "小雨"
-        63 -> "中雨"
-        65 -> "大雨"
-        71 -> "小雪"
-        73 -> "中雪"
-        75 -> "大雪"
-        77 -> "雪粒"
-        80 -> "小阵雨"
-        81 -> "中阵雨"
-        82 -> "大阵雨"
-        85 -> "小阵雪"
-        86 -> "大阵雪"
-        95 -> "雷暴"
-        96 -> "雷暴伴冰雹"
-        99 -> "雷暴伴大冰雹"
-        else -> ""
-    }
-}

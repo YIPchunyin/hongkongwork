@@ -15,8 +15,11 @@ import com.patrykandpatrick.vico.compose.cartesian.axis.VerticalAxis
 import com.patrykandpatrick.vico.compose.cartesian.data.CartesianChartModelProducer
 import com.patrykandpatrick.vico.compose.cartesian.data.CartesianValueFormatter
 import com.patrykandpatrick.vico.compose.cartesian.data.columnModel
+import com.patrykandpatrick.vico.compose.cartesian.data.lineModel
 import com.patrykandpatrick.vico.compose.cartesian.layer.ColumnCartesianLayer
+import com.patrykandpatrick.vico.compose.cartesian.layer.LineCartesianLayer
 import com.patrykandpatrick.vico.compose.cartesian.layer.rememberColumnCartesianLayer
+import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLineCartesianLayer
 import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
 import com.patrykandpatrick.vico.compose.cartesian.rememberVicoScrollState
 import com.patrykandpatrick.vico.compose.common.Fill
@@ -48,6 +51,48 @@ internal fun VicoColumnChart(
                 rememberColumnCartesianLayer(
                     ColumnCartesianLayer.ColumnProvider.series(
                         rememberLineComponent(fill = Fill(color), thickness = 14.dp)
+                    )
+                ),
+                startAxis = VerticalAxis.rememberStart(),
+                bottomAxis = HorizontalAxis.rememberBottom(
+                    itemPlacer = remember { HorizontalAxis.ItemPlacer.segmented() },
+                    valueFormatter = CartesianValueFormatter { context, x, _ ->
+                        context.model.extraStore[labelKey].getOrElse(x.toInt()) { "" }
+                    }
+                )
+            ),
+            modelProducer = modelProducer,
+            modifier = modifier.fillMaxWidth().height(height),
+            scrollState = rememberVicoScrollState(scrollEnabled = false)
+        )
+    }
+}
+
+/** Vico 折线图（汇率走势等） */
+@Composable
+internal fun VicoLineChart(
+    values: List<Float>,
+    labels: List<String>,
+    modifier: Modifier = Modifier,
+    color: Color = Color(0xFF10B981),
+    height: Dp = 160.dp
+) {
+    val labelKey = remember { ExtraStore.Key<List<String>>() }
+    val modelProducer = remember { CartesianChartModelProducer() }
+    LaunchedEffect(values, labels) {
+        modelProducer.runTransaction {
+            lineModel { series(values) }
+            extras { it[labelKey] = labels }
+        }
+    }
+    ProvideVicoTheme(rememberM3VicoTheme()) {
+        CartesianChartHost(
+            chart = rememberCartesianChart(
+                rememberLineCartesianLayer(
+                    LineCartesianLayer.LineProvider.series(
+                        LineCartesianLayer.Line(
+                            LineCartesianLayer.LineFill.single(Fill(color))
+                        )
                     )
                 ),
                 startAxis = VerticalAxis.rememberStart(),
