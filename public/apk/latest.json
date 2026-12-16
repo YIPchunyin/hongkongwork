@@ -1,7 +1,7 @@
 {
-  "versionCode": 9,
-  "versionName": "1.5.3",
-  "notes": "收入数据本地缓存：SQLite 保存全年记录，打开收入页先读本地秒开、后台静默同步；月度/年度统计本地计算；新增/编辑/删除同步更新缓存",
+  "versionCode": 10,
+  "versionName": "1.5.4",
+  "notes": "改用 release 正式版构建，关闭调试开销，改善滑动卡顿",
   "url": "https://hongkongwork.duckdns.org/apk/suishouhk.apk",
-  "publishedAt": "2026-12-16T23:56:17"
+  "publishedAt": "2026-12-17T00:02:01"
 }

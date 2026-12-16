@@ -22,11 +22,11 @@ io.open(p, 'w', encoding='utf-8').write(s)
 print('bump ->', code, name)
 PY
 
-gradle --no-daemon assembleDebug
+gradle --no-daemon assembleRelease
 
 mkdir -p ../public/apk
-cp app/build/outputs/apk/debug/app-debug.apk ../public/apk/suishouhk.apk
-mkdir -p /sdcard/Download/DSH-Go && cp app/build/outputs/apk/debug/app-debug.apk /sdcard/Download/DSH-Go/suishouhk-debug.apk
+cp app/build/outputs/apk/release/app-release.apk ../public/apk/suishouhk.apk
+mkdir -p /sdcard/Download/DSH-Go && cp app/build/outputs/apk/release/app-release.apk /sdcard/Download/DSH-Go/suishouhk.apk && cp app/build/outputs/apk/release/app-release.apk /sdcard/Download/DSH-Go/suishouhk-debug.apk
 
 python3 - "$NOTES" <<'PY'
 import json, sys, re, io, datetime

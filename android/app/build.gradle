@@ -12,8 +12,18 @@ android {
         applicationId 'com.suishouhk.app'
         minSdk 26
         targetSdk 36
-        versionCode 9
-        versionName '1.5.3'
+        versionCode 10
+        versionName '1.5.4'
+    }
+
+    signingConfigs {
+        release {
+            // 用 debug 证书签名正式包：可覆盖安装之前安装的调试版，保留数据
+            storeFile file(System.getProperty("user.home") + "/.android/debug.keystore")
+            storePassword "android"
+            keyAlias "androiddebugkey"
+            keyPassword "android"
+        }
     }
 
     buildTypes {
@@ -21,7 +31,11 @@ android {
             applicationIdSuffix ''
         }
         release {
+            // 关闭调试功能，让 Compose 以正式模式运行（滚动更流畅）
+            debuggable false
+            signingConfig signingConfigs.release
             minifyEnabled false
+            shrinkResources false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
