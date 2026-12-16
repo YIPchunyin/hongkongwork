@@ -1,8 +1,6 @@
 package com.suishouhk.app
 
 import android.content.Context
-import android.net.Uri
-import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
 import java.util.Locale
@@ -101,66 +99,59 @@ fun workUnits(shift: String): Double = when (shift) {
     else -> 1.0
 }
 
-private fun parseTotals(obj: JSONObject?): Map<String, Double> {
-    val out = linkedMapOf<String, Double>()
-    if (obj == null) return out
-    val it = obj.keys()
-    while (it.hasNext()) {
-        val k = it.next()
-        out[k] = obj.optDouble(k, 0.0)
+fun incomeStatsFromItems(items: List<IncomeItem>): IncomeStats {
+    var totalIncome = 0.0
+    var totalHours = 0.0
+    val industryTotals = linkedMapOf<String, Double>()
+    val companyTotals = linkedMapOf<String, Double>()
+    val shiftTotals = linkedMapOf<String, Double>()
+    val monthlyTotals = linkedMapOf<String, Double>()
+    for (i in items) {
+        totalIncome += i.amount
+        totalHours += i.hours
+        val industry = i.industry.ifEmpty { "其他" }
+        val company = i.company.ifEmpty { "其他" }
+        val shift = i.shift.ifEmpty { "其他" }
+        industryTotals[industry] = (industryTotals[industry] ?: 0.0) + i.amount
+        companyTotals[company] = (companyTotals[company] ?: 0.0) + i.amount
+        shiftTotals[shift] = (shiftTotals[shift] ?: 0.0) + i.amount
+        val month = if (i.date.length >= 7) i.date.substring(0, 7) else ""
+        monthlyTotals[month] = (monthlyTotals[month] ?: 0.0) + i.amount
     }
-    return out
-}
-
-private fun parseStats(s: JSONObject?): IncomeStats {
-    if (s == null) return IncomeStats(0.0, 0.0, 0, emptyMap(), emptyMap(), emptyMap(), emptyMap())
     return IncomeStats(
-        totalIncome = s.optDouble("totalIncome", 0.0),
-        totalHours = s.optDouble("totalHours", 0.0),
-        totalRecords = s.optInt("totalRecords", 0),
-        industryTotals = parseTotals(s.optJSONObject("industryTotals")),
-        companyTotals = parseTotals(s.optJSONObject("companyTotals")),
-        shiftTotals = parseTotals(s.optJSONObject("shiftTotals")),
-        monthlyTotals = parseTotals(s.optJSONObject("monthlyTotals"))
+        totalIncome = totalIncome,
+        totalHours = totalHours,
+        totalRecords = items.size,
+        industryTotals = industryTotals,
+        companyTotals = companyTotals,
+        shiftTotals = shiftTotals,
+        monthlyTotals = monthlyTotals
     )
-}
-
-suspend fun loadIncome(
-    context: Context,
-    year: Int,
-    month: Int?,
-    industry: String?
-): IncomeResult? {
-    return try {
-        val path = "/api/income?year=$year" +
-                (month?.let { "&month=$it" } ?: "") +
-                "&page=1&limit=2000" +
-                (industry?.let { "&industry=" + Uri.encode(it) } ?: "")
-        val json = Api.request(context, "GET", path, null)
-        if (!json.optBoolean("success")) return null
-        val data = json.optJSONObject("data") ?: return null
-        val list = mutableListOf<IncomeItem>()
-        val arr: JSONArray? = data.optJSONArray("items")
-        if (arr != null) {
-            for (i in 0 until arr.length()) {
-                val o = arr.optJSONObject(i) ?: continue
-                list.add(IncomeItem.fromJson(o))
-            }
-        }
-        IncomeResult(list, parseStats(data.optJSONObject("stats")))
-    } catch (_: Exception) {
-        null
-    }
 }
 
 suspend fun saveIncomeRecord(context: Context, item: IncomeItem, editId: String?): String? {
     return try {
-        val json = if (editId != null) {
-            Api.request(context, "PUT", "/api/income/$editId", item.toJson())
+        if (editId != null) {
+            val json = Api.request(context, "PUT", "/api/income/$editId", item.toJson())
+            if (json.optBoolean("success")) {
+                cacheIncomeItem(context, item.copy(id = editId))
+                null
+            } else {
+                json.optString("error", "保存失败")
+            }
         } else {
-            Api.request(context, "POST", "/api/income", item.toJson())
+            val json = Api.request(context, "POST", "/api/income", item.toJson())
+            if (json.optBoolean("success")) {
+                val data = json.optJSONObject("data")
+                if (data != null) {
+                    val saved = IncomeItem.fromJson(data)
+                    if (saved.id.isNotEmpty()) cacheIncomeItem(context, saved)
+                }
+                null
+            } else {
+                json.optString("error", "保存失败")
+            }
         }
-        if (json.optBoolean("success")) null else json.optString("error", "保存失败")
     } catch (e: Api.AuthException) {
         e.message ?: "登录已过期"
     } catch (_: Exception) {
@@ -171,7 +162,12 @@ suspend fun saveIncomeRecord(context: Context, item: IncomeItem, editId: String?
 suspend fun deleteIncomeRecord(context: Context, id: String): String? {
     return try {
         val json = Api.request(context, "DELETE", "/api/income/$id", null)
-        if (json.optBoolean("success")) null else json.optString("error", "删除失败")
+        if (json.optBoolean("success")) {
+            removeCachedIncome(context, id)
+            null
+        } else {
+            json.optString("error", "删除失败")
+        }
     } catch (e: Api.AuthException) {
         e.message ?: "登录已过期"
     } catch (_: Exception) {

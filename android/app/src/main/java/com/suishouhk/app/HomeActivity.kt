@@ -122,6 +122,20 @@ class HomeActivity : ComponentActivity() {
 private fun HomeRoot() {
     val activity = LocalContext.current as ComponentActivity
     var tab by rememberSaveable { mutableStateOf(0) }
+
+    // 后台把今年的收入数据缓存到本地，打开收入页时可秒开
+    LaunchedEffect(Unit) {
+        val ctx = activity.applicationContext
+        if (Api.token(ctx).isNotEmpty()) {
+            val year = java.time.LocalDate.now().year
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                if (!isIncomeYearCached(ctx, year)) {
+                    syncIncomeYear(ctx, year)
+                }
+            }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()

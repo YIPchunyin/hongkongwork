@@ -133,6 +133,8 @@ internal fun IncomeScreen(activity: ComponentActivity) {
     var editingItem by remember { mutableStateOf<IncomeItem?>(null) }
     var yearMode by remember { mutableStateOf(false) }
     var showCharts by remember { mutableStateOf(false) }
+    var dataVersion by remember { mutableIntStateOf(0) }
+    var syncFailed by remember { mutableStateOf(false) }
     val hasToken = remember { Api.token(context).isNotEmpty() }
 
     fun toast(msg: String) {
@@ -165,21 +167,42 @@ internal fun IncomeScreen(activity: ComponentActivity) {
         return
     }
 
-    LaunchedEffect(year, month, industryFilter, refreshKey, yearMode) {
-        loading = true
-        failed = false
-        val result = withContext(Dispatchers.IO) {
-            loadIncome(context, year, if (yearMode) null else month, industryFilter)
+    // 先读本地缓存：秒开；没有缓存才显示加载中
+    LaunchedEffect(year, month, industryFilter, yearMode, refreshKey, dataVersion) {
+        val local = withContext(Dispatchers.IO) {
+            loadLocalIncome(context, year, if (yearMode) null else month, industryFilter)
         }
-        if (result != null) {
-            items = result.items
-            stats = result.stats
+        if (local != null) {
+            items = local.items
+            stats = local.stats
+            loading = false
+            failed = false
         } else {
-            failed = true
             items = emptyList()
             stats = null
         }
-        loading = false
+    }
+
+    // 后台同步整年数据；成功后本地缓存刷新界面
+    LaunchedEffect(year, refreshKey) {
+        val cached = withContext(Dispatchers.IO) { isIncomeYearCached(context, year) }
+        if (!cached) loading = true
+        failed = false
+        syncFailed = false
+        val ok = withContext(Dispatchers.IO) { syncIncomeYear(context, year) }
+        if (ok) {
+            dataVersion++
+        } else {
+            if (!cached) {
+                items = emptyList()
+                stats = null
+                loading = false
+                failed = true
+            } else {
+                loading = false
+                syncFailed = true
+            }
+        }
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -213,6 +236,37 @@ internal fun IncomeScreen(activity: ComponentActivity) {
                     color = BrandEmerald,
                     trackColor = Color(0xFFE2E8F0)
                 )
+            }
+            if (syncFailed) {
+                Spacer(Modifier.height(6.dp))
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFFFFFBEB),
+                    border = BorderStroke(1.dp, Color(0xFFFDE68A)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "⚠️ 刷新失败，正在显示本地缓存",
+                            fontSize = 11.sp,
+                            color = Color(0xFFB45309),
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            "重试",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF059669),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable { refreshKey++ }
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                }
             }
             if (yearMode) {
                 Spacer(Modifier.height(8.dp))

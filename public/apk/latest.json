@@ -1,7 +1,7 @@
 {
-  "versionCode": 8,
-  "versionName": "1.5.2",
-  "notes": "收入页数据补全：半月表增加工时；年度报告补上单工/双工、半年、工作日/周末、最长连续、收入集中度、季度、每月休息等；图表改用 Vico 库",
+  "versionCode": 9,
+  "versionName": "1.5.3",
+  "notes": "收入数据本地缓存：SQLite 保存全年记录，打开收入页先读本地秒开、后台静默同步；月度/年度统计本地计算；新增/编辑/删除同步更新缓存",
   "url": "https://hongkongwork.duckdns.org/apk/suishouhk.apk",
-  "publishedAt": "2026-12-16T23:48:21"
+  "publishedAt": "2026-12-16T23:56:17"
 }

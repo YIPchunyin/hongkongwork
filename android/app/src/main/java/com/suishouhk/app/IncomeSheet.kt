@@ -112,9 +112,19 @@ internal fun IncomeSheetContent(
             quickRecords = sameMonthItems
             return@LaunchedEffect
         }
-        // 可能不是当前浏览的月份：单独拉那个月
-        val result = withContext(Dispatchers.IO) { loadIncome(context, y, m, null) }
-        quickRecords = result?.items?.filter { it.day == quickDate } ?: emptyList()
+        // 先看本地缓存；该年还没同步过才去拉服务器
+        val local = withContext(Dispatchers.IO) { loadLocalIncome(context, y, m, null) }
+        if (local != null) {
+            quickRecords = local.items.filter { it.day == quickDate }
+            return@LaunchedEffect
+        }
+        val ok = withContext(Dispatchers.IO) { syncIncomeYear(context, y) }
+        if (ok) {
+            val fresh = withContext(Dispatchers.IO) { loadLocalIncome(context, y, m, null) }
+            quickRecords = fresh?.items?.filter { it.day == quickDate } ?: emptyList()
+        } else {
+            quickRecords = emptyList()
+        }
     }
 
     fun switchMode(newMode: String) {
