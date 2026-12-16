@@ -17,6 +17,7 @@ export const DEFAULT_QUICK_LINKS: QuickLink[] = [
   { href: '/screen', label: '选股', icon: '🎯' },
   { href: '/quant', label: '量化', icon: '🧮' },
   { href: '/wuyue.html', label: '五岳登山', icon: '⛰️' },
+  { href: '/holo', label: '3D 闪卡', icon: '✨' },
 ];
 
 const STORAGE_KEY = 'hk-quick-links-order-v1';
