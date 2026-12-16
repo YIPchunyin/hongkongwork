@@ -76,6 +76,9 @@ public class HomeActivity extends Activity {
     private double lat = 22.3193;
     private double lng = 114.1694;
 
+    private View incomePage;
+    private IncomeController incomeController;
+
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newFixedThreadPool(3);
 
@@ -90,6 +93,8 @@ public class HomeActivity extends Activity {
         setupCards();
         setupDate();
         setupLogoClip();
+        incomePage = findViewById(R.id.incomePage);
+        incomeController = new IncomeController(this, incomePage);
 
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
             applyLastLocation();
@@ -194,17 +199,20 @@ public class HomeActivity extends Activity {
 
     private void showTab(int index) {
         homeScroll.setVisibility(index == 0 ? View.VISIBLE : View.GONE);
-        placeholderPage.setVisibility(index == 0 ? View.GONE : View.VISIBLE);
+        boolean placeholder = index == 1 || index == 2;
+        placeholderPage.setVisibility(placeholder ? View.VISIBLE : View.GONE);
+        incomePage.setVisibility(index == 3 ? View.VISIBLE : View.GONE);
         String[] emojis = {null, "📝", "💸", "💰"};
         String[] titles = {null,
                 getString(R.string.tab_notes),
                 getString(R.string.tab_expenses),
                 getString(R.string.tab_income)};
-        if (index != 0) {
+        if (placeholder) {
             tvPlaceholderEmoji.setText(emojis[index]);
             tvPlaceholderTitle.setText(titles[index]);
         }
         applyNavState(index);
+        if (index == 3) incomeController.onShow();
     }
 
     private void applyNavState(int index) {
@@ -519,7 +527,8 @@ public class HomeActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (placeholderPage.getVisibility() == View.VISIBLE) {
+        if (placeholderPage.getVisibility() == View.VISIBLE
+                || (incomePage != null && incomePage.getVisibility() == View.VISIBLE)) {
             showTab(0);
             return;
         }
@@ -530,5 +539,6 @@ public class HomeActivity extends Activity {
     protected void onDestroy() {
         super.onDestroy();
         io.shutdownNow();
+        if (incomeController != null) incomeController.dispose();
     }
 }

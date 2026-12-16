@@ -460,6 +460,11 @@
             </LinearLayout>
         </ScrollView>
 
+        <include
+            layout="@layout/page_income"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
         <!-- 其他 Tab 占位 -->
         <LinearLayout
             android:id="@+id/placeholderPage"
