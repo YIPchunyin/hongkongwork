@@ -135,7 +135,6 @@ internal fun NotesScreen(activity: ComponentActivity) {
     var editingNote by remember { mutableStateOf<NoteItem?>(null) }
     var detailNote by remember { mutableStateOf<NoteItem?>(null) }
     var deleteTarget by remember { mutableStateOf<NoteItem?>(null) }
-    var showRefreshSpinner by remember { mutableStateOf(false) }
 
     LaunchedEffect(searchInput) {
         delay(350)
@@ -148,7 +147,6 @@ internal fun NotesScreen(activity: ComponentActivity) {
     LaunchedEffect(searchTerm, refreshKey) {
         loading = true
         failed = false
-        showRefreshSpinner = true
         val result = fetchNotesPage(context, page = 1, limit = 100, search = searchTerm)
         if (result != null) {
             notes = result.items
@@ -159,7 +157,6 @@ internal fun NotesScreen(activity: ComponentActivity) {
             failed = true
         }
         loading = false
-        showRefreshSpinner = false
     }
 
     val today = LocalDate.now()
@@ -221,7 +218,7 @@ internal fun NotesScreen(activity: ComponentActivity) {
         }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 118.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {

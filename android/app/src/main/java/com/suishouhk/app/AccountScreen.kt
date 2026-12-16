@@ -236,7 +236,7 @@ internal fun AccountScreen(activity: ComponentActivity) {
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
-                .padding(top = 10.dp, bottom = 118.dp)
+                .padding(top = 10.dp, bottom = 46.dp)
         ) {
             RevealOnEnter(index = 0, modifier = Modifier.fillMaxWidth()) {
                 Column {

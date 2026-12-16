@@ -207,13 +207,13 @@ private fun HomeBottomBar(selected: Int, onSelect: (Int) -> Unit) {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .height(84.dp + bottomInset)
+            .height(64.dp + bottomInset)
     ) {
         val horizontalPadding = 14.dp
         val tabWidth = (maxWidth - horizontalPadding * 2) / items.size
         val bubbleCenter = horizontalPadding + tabWidth * (position + 0.5f)
-        val notchPx = 42.dp
-        val notchCenterY = (-4).dp
+        val notchPx = 36.dp
+        val notchCenterY = (-2).dp
 
         Canvas(
             modifier = Modifier
@@ -224,13 +224,13 @@ private fun HomeBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                 color = Color.White,
                 topLeft = Offset.Zero,
                 size = Size(size.width, size.height),
-                cornerRadius = CornerRadius(28.dp.toPx())
+                cornerRadius = CornerRadius(24.dp.toPx())
             )
             // 方角底部，只保留顶部圆角
             drawRect(
                 color = Color.White,
-                topLeft = Offset(0f, 28.dp.toPx()),
-                size = Size(size.width, size.height - 28.dp.toPx())
+                topLeft = Offset(0f, 24.dp.toPx()),
+                size = Size(size.width, size.height - 24.dp.toPx())
             )
             // 选中 Tab 上方为气泡挖出凹槽
             drawCircle(
@@ -246,8 +246,8 @@ private fun HomeBottomBar(selected: Int, onSelect: (Int) -> Unit) {
         Box(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .offset(x = bubbleCenter - 31.dp, y = (-35).dp)
-                .size(62.dp)
+                .offset(x = bubbleCenter - 26.dp, y = (-28).dp)
+                .size(52.dp)
                 .shadow(
                     elevation = 16.dp,
                     shape = CircleShape,
@@ -266,19 +266,19 @@ private fun HomeBottomBar(selected: Int, onSelect: (Int) -> Unit) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(84.dp)
+                .height(64.dp)
                 .padding(horizontal = horizontalPadding),
             verticalAlignment = Alignment.Top
         ) {
             items.forEachIndexed { index, (icon, label) ->
                 val selectedTab = selected == index
                 val iconOffset by animateDpAsState(
-                    targetValue = if (selectedTab) (-39).dp else 0.dp,
+                    targetValue = if (selectedTab) (-32).dp else 0.dp,
                     animationSpec = spring(dampingRatio = 0.62f, stiffness = 500f),
                     label = "tabIconOffset$index"
                 )
                 val iconScale by animateFloatAsState(
-                    targetValue = if (selectedTab) 1.14f else 1f,
+                    targetValue = if (selectedTab) 1.12f else 1f,
                     animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
                     label = "tabIconScale$index"
                 )
@@ -304,8 +304,8 @@ private fun HomeBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                         tint = iconTint,
                         modifier = Modifier
                             .align(Alignment.TopCenter)
-                            .padding(top = 22.dp)
-                            .size(26.dp)
+                            .padding(top = 18.dp)
+                            .size(24.dp)
                             .offset(y = iconOffset)
                             .graphicsLayer {
                                 scaleX = iconScale
@@ -314,12 +314,12 @@ private fun HomeBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                     )
                     Text(
                         text = label,
-                        fontSize = 10.5.sp,
+                        fontSize = 10.sp,
                         fontWeight = if (selectedTab) FontWeight.Bold else FontWeight.Medium,
                         color = labelColor,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .padding(bottom = 11.dp)
+                            .padding(bottom = 8.dp)
                     )
                 }
             }
@@ -484,7 +484,7 @@ private fun HomeScreen(activity: ComponentActivity, onOpenAccount: () -> Unit) {
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
-                .padding(top = 6.dp, bottom = 36.dp)
+                .padding(top = 6.dp, bottom = 28.dp)
         ) {
             RevealOnEnter(index = 0, modifier = Modifier.fillMaxWidth()) {
                 HomeHeader(
