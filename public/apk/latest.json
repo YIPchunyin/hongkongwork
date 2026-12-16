@@ -1,7 +1,7 @@
 {
-  "versionCode": 12,
-  "versionName": "1.5.6",
-  "notes": "修复打开汇率详情闪退：折线图改用本地绘制，避开 Vico 折线图在部分系统的崩溃问题",
+  "versionCode": 13,
+  "versionName": "1.5.7",
+  "notes": "全年统计补上「每月休息天数」：12 个月休息天数/总天数/休息率进度条 + 每月单工/双工天数 + 全年单双工汇总",
   "url": "https://hongkongwork.duckdns.org/apk/suishouhk.apk",
-  "publishedAt": "2026-12-17T00:20:17"
+  "publishedAt": "2026-12-17T00:25:29"
 }

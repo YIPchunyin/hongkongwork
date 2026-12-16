@@ -3,6 +3,7 @@ package com.suishouhk.app
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -922,6 +923,8 @@ private data class AnnualSummary(
     val monthlyIncome: List<Float>,
     val monthlyWorkDays: List<Float>,
     val monthlyRestDays: List<Float>,
+    val monthlySingleDays: List<Int>,
+    val monthlyDoubleDays: List<Int>,
     val weekdayTotals: List<Float>,
     val bestMonth: Int,
     val bestMonthIncome: Double
@@ -943,6 +946,8 @@ private fun computeAnnual(items: List<IncomeItem>, year: Int): AnnualSummary {
     val quarterDays = Array(4) { mutableSetOf<String>() }
     val singleIncome = doubleArrayOf(0.0, 0.0)
     val singleDays = intArrayOf(0, 0)
+    val monthlySingle = IntArray(12)
+    val monthlyDouble = IntArray(12)
     var h1Income = 0.0
     var h2Income = 0.0
     val h1Days = mutableSetOf<String>()
@@ -983,9 +988,11 @@ private fun computeAnnual(items: List<IncomeItem>, year: Int): AnnualSummary {
         if (recs.size >= 2) {
             singleDays[1]++
             singleIncome[1] += recs.sumOf { it.amount }
+            monthlyDouble[d.monthValue - 1]++
         } else {
             singleDays[0]++
             singleIncome[0] += recs.sumOf { it.amount }
+            monthlySingle[d.monthValue - 1]++
         }
         if (d.monthValue <= 6) h1Days.add(key) else h2Days.add(key)
     }
@@ -1071,6 +1078,8 @@ private fun computeAnnual(items: List<IncomeItem>, year: Int): AnnualSummary {
         monthlyIncome = monthIncome.map { it.toFloat() },
         monthlyWorkDays = monthDays.map { it.size.toFloat() },
         monthlyRestDays = monthlyRest,
+        monthlySingleDays = monthlySingle.toList(),
+        monthlyDoubleDays = monthlyDouble.toList(),
         weekdayTotals = weekdayTotals.map { it.toFloat() },
         bestMonth = bestMonth,
         bestMonthIncome = bestMonthIncome
@@ -1232,6 +1241,55 @@ internal fun IncomeAnnualSection(items: List<IncomeItem>, stats: IncomeStats?, y
                 labels = monthLabels,
                 color = Color(0xFF94A3B8),
                 height = 120.dp
+            )
+        }
+
+        // 每月休息天数明细
+        ChartCard(title = "🌙 每月休息天数") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("全年 单工 ", fontSize = 9.sp, color = Color(0xFF94A3B8))
+                Text(
+                    "${annual.singleDays}",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF059669)
+                )
+                Text(" 天 · 双工 ", fontSize = 9.sp, color = Color(0xFF94A3B8))
+                Text(
+                    "${annual.doubleDays}",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF7C3AED)
+                )
+                Text(" 天", fontSize = 9.sp, color = Color(0xFF94A3B8))
+            }
+            Spacer(Modifier.height(8.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (row in 0 until 3) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (col in 0 until 4) {
+                            val month = row * 4 + col + 1
+                            MonthRestCell(
+                                year = year,
+                                month = month,
+                                rest = annual.monthlyRestDays[month - 1].toInt(),
+                                single = annual.monthlySingleDays[month - 1],
+                                double = annual.monthlyDoubleDays[month - 1],
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "单工 = 当天只上 1 个班次；双工 = 当天上 2 个或以上班次",
+                fontSize = 9.sp,
+                color = Color(0xFF94A3B8)
             )
         }
 
@@ -1457,6 +1515,95 @@ private fun ShareRow(label: String, days: Int, income: Double, total: Double, co
                     .clip(RoundedCornerShape(4.dp))
                     .background(color)
             )
+        }
+    }
+}
+
+@Composable
+private fun MonthRestCell(
+    year: Int,
+    month: Int,
+    rest: Int,
+    single: Int,
+    double: Int,
+    modifier: Modifier = Modifier
+) {
+    val total = YearMonth.of(year, month).lengthOfMonth()
+    val pct = if (total > 0) rest * 100f / total else 0f
+    val shape = RoundedCornerShape(10.dp)
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(Color(0xFFF8FAFC))
+            .border(1.dp, Color(0xFFE7ECF3), shape)
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            "${month}月",
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF334155)
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            "$rest",
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Black,
+            color = Color(0xFFD97706)
+        )
+        Text("/${total}天", fontSize = 8.sp, color = Color(0xFF94A3B8))
+        Spacer(Modifier.height(4.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(4.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(Color(0xFFE2E8F0))
+        ) {
+            if (pct > 0f) {
+                Box(
+                    Modifier
+                        .fillMaxWidth((pct / 100f).coerceIn(0f, 1f))
+                        .height(4.dp)
+                        .background(Color(0xFFFBBF24))
+                )
+            }
+        }
+        Spacer(Modifier.height(2.dp))
+        Text(
+            String.format(Locale.US, "%.0f%%", pct),
+            fontSize = 8.sp,
+            color = Color(0xFFF59E0B)
+        )
+        Spacer(Modifier.height(4.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(Color(0xFFECFDF5))
+                    .padding(horizontal = 3.dp, vertical = 1.dp)
+            ) {
+                Text(
+                    "单$single",
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color(0xFF059669)
+                )
+            }
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(Color(0xFFF5F3FF))
+                    .padding(horizontal = 3.dp, vertical = 1.dp)
+            ) {
+                Text(
+                    "双$double",
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color(0xFF7C3AED)
+                )
+            }
         }
     }
 }
