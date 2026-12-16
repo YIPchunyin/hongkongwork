@@ -1,7 +1,7 @@
 {
-  "versionCode": 5,
-  "versionName": "1.4.0",
-  "notes": "本次更新：\n· 升级到 Kotlin + Jetpack Compose + Material 3\n· 登录页用 Compose + Material3 全新重做\n· 首页用 Compose + Material3 重做（卡片、底部导航更强）\n· 收入页暂时沿用原界面，下一步换成 Compose",
+  "versionCode": 6,
+  "versionName": "1.5.0",
+  "notes": "本次更新：\n· 收入模块改用 Compose + Material3 重做\n· 完整月历（公司色块、月亮）、半月收入、行业分布、公司收入、时薪走势、星期分布、最高收入日、公司时薪对比、班次分布、日薪稳定度、累计走势\n· 新增/编辑底部弹层：模板补记 + 新类型\n· 风格对齐网站收入页",
   "url": "https://hongkongwork.duckdns.org/apk/suishouhk.apk",
-  "publishedAt": "2026-12-16T22:55:10"
+  "publishedAt": "2026-12-16T23:16:39"
 }

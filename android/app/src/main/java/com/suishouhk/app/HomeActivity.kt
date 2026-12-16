@@ -8,8 +8,6 @@ import android.location.Location
 import android.location.LocationManager
 import android.net.Uri
 import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.View
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -54,7 +52,6 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,7 +70,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import kotlinx.coroutines.async
@@ -192,21 +188,7 @@ private fun PlaceholderScreen(emoji: String, title: String) {
 
 @Composable
 private fun IncomeTab(activity: ComponentActivity) {
-    val holder = remember { mutableStateOf<IncomeController?>(null) }
-    AndroidView(
-        modifier = Modifier.fillMaxSize(),
-        factory = { ctx ->
-            LayoutInflater.from(ctx).inflate(R.layout.page_income, null).also { view ->
-                view.visibility = View.VISIBLE
-                val controller = IncomeController(activity, view)
-                holder.value = controller
-                controller.onShow()
-            }
-        }
-    )
-    DisposableEffect(Unit) {
-        onDispose { holder.value?.dispose() }
-    }
+    IncomeScreen(activity)
 }
 
 @Composable
