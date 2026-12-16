@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { getLineColor } from '@/lib/mtr-stations';
+import ImageViewer from '@/components/ImageViewer';
 
 interface TrainEntry { direction: string; dest: string; destCode: string; time: string; ttnt: number; plat: string; valid: boolean; }
 interface LineInfo { line: string; lineName: string; up: TrainEntry[]; down: TrainEntry[]; }
@@ -81,7 +82,7 @@ export default function MtrWidget() {
     <>
     <div
       className="relative bg-gradient-to-br from-orange-500 via-orange-600 to-red-600 rounded-2xl p-5 sm:p-6 text-white shadow-lg card-hover cursor-pointer overflow-hidden group"
-      onClick={() => setShowMap(true)}
+      onClick={handleClick}
     >
       <div className="absolute top-0 right-0 w-32 h-32 bg-orange-400/10 rounded-full -translate-y-1/2 translate-x-1/2 animate-float pointer-events-none" />
       <div className="absolute -bottom-8 -left-8 w-20 h-20 bg-red-400/10 rounded-full animate-float-slow pointer-events-none" style={{ animationDelay: '2s' }} />
@@ -157,45 +158,25 @@ export default function MtrWidget() {
           </button>
         </div>
 
-        <p className="mt-2 text-[10px] text-orange-200/70">🗺️ 点卡片看全线路线图</p>
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); setShowMap(true); }}
+          className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/20 bg-white/15 py-2 text-[11px] font-medium text-white/90 backdrop-blur transition-all hover:bg-white/25 active:scale-[0.99]"
+        >
+          🗺️ 显示全部线路图
+        </button>
       </div>
     </div>
 
     {showMap && (
-      <div
-        className="fixed inset-0 z-[90] flex flex-col bg-black/90 backdrop-blur-sm"
-        onClick={(e) => { e.stopPropagation(); setShowMap(false); }}
-      >
-        <div className="flex flex-shrink-0 items-center justify-between px-4 py-3 text-white" onClick={(e) => e.stopPropagation()}>
-          <p className="text-sm font-bold">🚇 港鐵路綫圖（全線）</p>
-          <button
-            type="button"
-            onClick={() => setShowMap(false)}
-            aria-label="關閉"
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25"
-          >
-            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-        <div className="min-h-0 flex-1 overflow-auto px-2 pb-5" onClick={(e) => e.stopPropagation()}>
-          <img
-            src="/mtr-map.webp"
-            alt="港鐵路綫圖"
-            className="mx-auto w-full max-w-5xl rounded-xl bg-white"
-          />
-          <a
-            href="/mtr-map.webp"
-            target="_blank"
-            rel="noreferrer"
-            className="mx-auto mt-3 block w-fit rounded-full bg-white/15 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-white/25"
-          >
-            查看大圖 / 下載
-          </a>
-          <p className="mt-2 text-center text-[10px] text-white/40">來源：港鐵官網 route map · 可雙指放大</p>
-        </div>
-      </div>
+      <ImageViewer
+        url="/mtr-map.webp"
+        onClose={() => setShowMap(false)}
+        title={false}
+        navbar
+        keyboard
+        zIndex={9999}
+      />
     )}
     </>
   );
