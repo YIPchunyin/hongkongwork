@@ -1,7 +1,7 @@
 {
-  "versionCode": 16,
-  "versionName": "1.5.10",
-  "notes": "缩小底部导航栏空间：栏高 84→64dp，气泡/图标/凹槽同步缩小，页面底部留白收紧",
+  "versionCode": 17,
+  "versionName": "1.5.11",
+  "notes": "隐藏底部杂费入口；天气与地铁卡片重做（渐变背景、天气 emoji、线路徽章）；天气/地铁详情改为整页：天气补充 7 天预报、逐小时、体感/湿度/风速/风向/云量/紫外线/气压、天气概况与展望、3 小时降雨、闪电；地铁补充英文站名、站台与全部上下行班次、实时刷新状态",
   "url": "https://hongkongwork.duckdns.org/apk/suishouhk.apk",
-  "publishedAt": "2026-12-17T00:57:28"
+  "publishedAt": "2026-12-17T01:07:23"
 }

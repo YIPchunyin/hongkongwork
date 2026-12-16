@@ -135,6 +135,11 @@ private fun HomeRoot() {
     val activity = LocalContext.current as ComponentActivity
     var tab by rememberSaveable { mutableStateOf(0) }
 
+    // 杂费入口先隐藏；如果恢复到了旧状态就回到首页
+    LaunchedEffect(Unit) {
+        if (tab == 2) tab = 0
+    }
+
     // 后台把今年的收入数据缓存到本地，打开收入页时可秒开
     LaunchedEffect(Unit) {
         val ctx = activity.applicationContext
@@ -192,14 +197,14 @@ private fun HomeRoot() {
 @Composable
 private fun HomeBottomBar(selected: Int, onSelect: (Int) -> Unit) {
     val items = listOf(
-        Icons.Filled.Home to "首页",
-        Icons.Filled.Description to "记事本",
-        Icons.Filled.ReceiptLong to "杂费",
-        Icons.Filled.AccountBalanceWallet to "收入",
-        Icons.Filled.Person to "我的"
+        Triple(Icons.Filled.Home, "首页", 0),
+        Triple(Icons.Filled.Description, "记事本", 1),
+        Triple(Icons.Filled.AccountBalanceWallet, "收入", 3),
+        Triple(Icons.Filled.Person, "我的", 4)
     )
+    val selectedPosition = items.indexOfFirst { it.third == selected }.coerceAtLeast(0)
     val position by animateFloatAsState(
-        targetValue = selected.toFloat(),
+        targetValue = selectedPosition.toFloat(),
         animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f),
         label = "tabPosition"
     )
@@ -270,8 +275,8 @@ private fun HomeBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                 .padding(horizontal = horizontalPadding),
             verticalAlignment = Alignment.Top
         ) {
-            items.forEachIndexed { index, (icon, label) ->
-                val selectedTab = selected == index
+            items.forEachIndexed { index, (icon, label, tabIndex) ->
+                val selectedTab = selected == tabIndex
                 val iconOffset by animateDpAsState(
                     targetValue = if (selectedTab) (-32).dp else 0.dp,
                     animationSpec = spring(dampingRatio = 0.62f, stiffness = 500f),
@@ -296,7 +301,7 @@ private fun HomeBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clickable { if (selected != index) onSelect(index) }
+                        .clickable { if (selected != tabIndex) onSelect(tabIndex) }
                 ) {
                     Icon(
                         imageVector = icon,
@@ -561,7 +566,7 @@ private fun HomeScreen(activity: ComponentActivity, onOpenAccount: () -> Unit) {
     }
 
     if (showWeather) {
-        WeatherDetailDialog(
+        WeatherDetailPage(
             data = weather,
             loading = loading,
             onDismiss = { showWeather = false },
@@ -575,7 +580,7 @@ private fun HomeScreen(activity: ComponentActivity, onOpenAccount: () -> Unit) {
         )
     }
     if (showMtr) {
-        MtrDetailDialog(
+        MtrDetailPage(
             data = mtr,
             loading = loading,
             onDismiss = { showMtr = false },
@@ -693,23 +698,25 @@ private fun loadingText(loading: Boolean): String = if (loading) "加载中…" 
 private fun HomeCardContainer(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    backgroundBrush: Brush? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(22.dp)
+    val base = modifier
+        .fillMaxWidth()
+        .height(160.dp)
+        .shadow(
+            elevation = 6.dp,
+            shape = shape,
+            clip = false,
+            ambientColor = Color(0x16000000),
+            spotColor = Color(0x16000000)
+        )
+        .clip(shape)
+        .pressClickable(onClick = onClick)
+    val background = if (backgroundBrush != null) base.background(backgroundBrush) else base.background(WarmSurface)
     Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(160.dp)
-            .shadow(
-                elevation = 6.dp,
-                shape = shape,
-                clip = false,
-                ambientColor = Color(0x16000000),
-                spotColor = Color(0x16000000)
-            )
-            .clip(shape)
-            .pressClickable(onClick = onClick)
-            .background(WarmSurface)
+        modifier = background
             .border(1.dp, WarmLine, shape)
             .padding(14.dp),
         content = content
@@ -736,7 +743,10 @@ private fun FeatureTile(icon: ImageVector, background: Color, tint: Color) {
 
 @Composable
 private fun WeatherCard(data: WeatherUi?, loading: Boolean, onClick: () -> Unit) {
-    HomeCardContainer(onClick = onClick) {
+    HomeCardContainer(
+        onClick = onClick,
+        backgroundBrush = Brush.linearGradient(listOf(Color(0xFFF0F8FF), Color.White))
+    ) {
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 FeatureTile(Icons.Filled.WbCloudy, Color(0xFFE3F1FF), Color(0xFF2F7FD8))
@@ -753,14 +763,21 @@ private fun WeatherCard(data: WeatherUi?, loading: Boolean, onClick: () -> Unit)
                     )
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                data?.temp ?: "--°",
-                color = WarmInk,
-                fontSize = 32.sp,
-                fontWeight = FontWeight.Black
-            )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    data?.temp ?: "--°",
+                    color = WarmInk,
+                    fontSize = 32.sp,
+                    fontWeight = FontWeight.Black,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    weatherEmoji(data?.code ?: -1),
+                    fontSize = 34.sp
+                )
+            }
+            Spacer(Modifier.height(1.dp))
             Text(
                 data?.cond ?: loadingText(loading),
                 color = WarmInk2,
@@ -836,7 +853,10 @@ private fun ExchangeCard(data: ExchangeUi?, loading: Boolean, onClick: () -> Uni
 
 @Composable
 private fun MtrCard(data: MtrUi?, loading: Boolean, onClick: () -> Unit) {
-    HomeCardContainer(onClick = onClick) {
+    HomeCardContainer(
+        onClick = onClick,
+        backgroundBrush = Brush.linearGradient(listOf(Color(0xFFFFF9F0), Color.White))
+    ) {
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 FeatureTile(Icons.Filled.DirectionsSubway, Color(0xFFFFF1DE), Color(0xFFD6731E))
@@ -853,21 +873,36 @@ private fun MtrCard(data: MtrUi?, loading: Boolean, onClick: () -> Unit) {
                     )
                 }
                 if (data?.distance?.isNotEmpty() == true) {
-                    Text(
-                        data.distance,
-                        fontSize = 10.sp,
-                        color = WarmInk3
-                    )
+                    Text(data.distance, fontSize = 10.sp, color = WarmInk3)
                 }
             }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                data?.lines ?: loadingText(loading),
-                fontSize = 10.sp,
-                color = WarmInk2,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Spacer(Modifier.height(5.dp))
+            if (data != null && data.stationLineCodes.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    data.stationLineCodes.take(3).forEach { code ->
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = mtrLineColorOf(code)
+                        ) {
+                            Text(
+                                code,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+            } else {
+                Text(
+                    data?.lines ?: loadingText(loading),
+                    fontSize = 10.sp,
+                    color = WarmInk2,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             Spacer(Modifier.weight(1f))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(

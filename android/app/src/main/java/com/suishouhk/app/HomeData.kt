@@ -2,6 +2,7 @@ package com.suishouhk.app
 
 import android.content.Context
 import android.net.Uri
+import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -12,7 +13,43 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 data class RainHour(val time: String, val prob: Int)
-data class HourForecast(val time: String, val temp: Int, val rainProb: Int, val code: Int)
+
+data class HourForecast(
+    val time: String,
+    val date: String,
+    val temp: Int,
+    val feelsLike: Double,
+    val rainProb: Int,
+    val code: Int,
+    val windSpeed: Double,
+    val humidity: Int,
+    val uvIndex: Double
+)
+
+data class WeatherDay(
+    val date: String,
+    val tempMax: Double,
+    val tempMin: Double,
+    val weatherCode: Int,
+    val weatherIcon: String,
+    val weatherDesc: String,
+    val weatherText: String,
+    val rainProb: Int,
+    val psrRating: String,
+    val wind: String,
+    val humidityMax: Int,
+    val humidityMin: Int
+)
+
+data class WeatherForecast(
+    val generalSituation: String,
+    val forecastDesc: String,
+    val forecastPeriod: String,
+    val outlook: String,
+    val tcInfo: String
+)
+
+data class LightningStrike(val date: String, val time: String, val color: String)
 
 data class WeatherUi(
     val district: String,
@@ -29,7 +66,14 @@ data class WeatherUi(
     val next3: List<RainHour>,
     val hourly: List<HourForecast>,
     val updateTime: String,
-    val source: String
+    val source: String,
+    val pressure: Int,
+    val windSpeed: Int,
+    val windDirection: Int,
+    val windDirectionText: String,
+    val daily: List<WeatherDay>,
+    val forecast: WeatherForecast,
+    val lightning: List<LightningStrike>
 )
 
 data class MtrTrain(val dest: String, val etaText: String, val platform: String)
@@ -37,10 +81,12 @@ data class MtrLineUi(val code: String, val name: String, val up: List<MtrTrain>,
 
 data class MtrUi(
     val station: String,
+    val stationEn: String,
     val distance: String,
     val lines: String,
     val next: String,
     val stationLines: List<String>,
+    val stationLineCodes: List<String>,
     val lineInfos: List<MtrLineUi>,
     val updateTime: String
 )
@@ -81,6 +127,35 @@ data class BusFavorite(
 
 private fun timePart(raw: String): String =
     if (raw.length >= 16) raw.substring(11, 16) else raw
+
+fun windDirectionName(deg: Int): String {
+    val dirs = listOf("北", "东北", "东", "东南", "南", "西南", "西", "西北")
+    val normalized = ((deg % 360) + 360) % 360
+    val index = (((normalized + 22.5) / 45.0).toInt()) % 8
+    return dirs[index]
+}
+
+fun uvLevel(value: Double): String = when {
+    value < 3 -> "低"
+    value < 6 -> "中"
+    value < 8 -> "高"
+    value < 11 -> "很高"
+    else -> "极高"
+}
+
+fun mtrLineColorOf(code: String): Color = when (code.uppercase()) {
+    "TWL" -> Color(0xFFE2231A)
+    "KTL" -> Color(0xFF00A040)
+    "ISL" -> Color(0xFF0075C2)
+    "TKL" -> Color(0xFF7D499D)
+    "EAL" -> Color(0xFF53B7E8)
+    "TCL" -> Color(0xFFF7943E)
+    "AEL" -> Color(0xFF00888A)
+    "DRL" -> Color(0xFFB5BD00)
+    "TML" -> Color(0xFF9A3B26)
+    "SIL" -> Color(0xFFCBD300)
+    else -> Color(0xFF64748B)
+}
 
 private fun weatherName(code: Int): String = when (code) {
     0 -> "晴天"
@@ -133,6 +208,7 @@ suspend fun fetchWeather(context: Context, lat: Double, lng: Double): WeatherUi?
             val cur = d.optJSONObject("current") ?: return@withContext null
             val loc = d.optJSONObject("location") ?: JSONObject()
             val code = cur.optInt("weatherCode", -1)
+
             val rainArr = d.optJSONArray("next3Hours")
             val next3 = mutableListOf<RainHour>()
             var maxProb = 0
@@ -144,25 +220,82 @@ suspend fun fetchWeather(context: Context, lat: Double, lng: Double): WeatherUi?
                     next3.add(RainHour(r.optString("time", ""), prob))
                 }
             }
+
             val hourlyArr = d.optJSONArray("hourly")
             val hourly = mutableListOf<HourForecast>()
             if (hourlyArr != null) {
-                val count = minOf(hourlyArr.length(), 48)
-                for (i in 0 until count) {
+                for (i in 0 until minOf(hourlyArr.length(), 48)) {
                     val h = hourlyArr.optJSONObject(i) ?: continue
                     hourly.add(
                         HourForecast(
                             time = h.optString("time", ""),
+                            date = h.optString("date", ""),
                             temp = Math.round(h.optDouble("temp", 0.0)).toInt(),
+                            feelsLike = h.optDouble("feelsLike", 0.0),
                             rainProb = h.optInt("rainProb", 0),
-                            code = h.optInt("weatherCode", -1)
+                            code = h.optInt("weatherCode", -1),
+                            windSpeed = h.optDouble("windSpeed", 0.0),
+                            humidity = Math.round(h.optDouble("humidity", 0.0)).toInt(),
+                            uvIndex = h.optDouble("uvIndex", 0.0)
                         )
                     )
                 }
             }
+
+            val dailyArr = d.optJSONArray("daily")
+            val daily = mutableListOf<WeatherDay>()
+            if (dailyArr != null) {
+                for (i in 0 until minOf(dailyArr.length(), 14)) {
+                    val o = dailyArr.optJSONObject(i) ?: continue
+                    val hum = o.optJSONObject("humidity")
+                    daily.add(
+                        WeatherDay(
+                            date = o.optString("date", ""),
+                            tempMax = o.optDouble("tempMax", 0.0),
+                            tempMin = o.optDouble("tempMin", 0.0),
+                            weatherCode = o.optInt("weatherCode", -1),
+                            weatherIcon = o.optString("weatherIcon", ""),
+                            weatherDesc = o.optString("weatherDesc", ""),
+                            weatherText = o.optString("weatherText", ""),
+                            rainProb = o.optInt("rainProb", 0),
+                            psrRating = o.optString("psrRating", ""),
+                            wind = o.optString("wind", ""),
+                            humidityMax = hum?.optInt("max", 0) ?: 0,
+                            humidityMin = hum?.optInt("min", 0) ?: 0
+                        )
+                    )
+                }
+            }
+
+            val forecastObj = d.optJSONObject("forecast")
+            val forecast = WeatherForecast(
+                generalSituation = forecastObj?.optString("generalSituation", "") ?: "",
+                forecastDesc = forecastObj?.optString("forecastDesc", "") ?: "",
+                forecastPeriod = forecastObj?.optString("forecastPeriod", "") ?: "",
+                outlook = forecastObj?.optString("outlook", "") ?: "",
+                tcInfo = if (forecastObj?.isNull("tcInfo") == false) forecastObj.optString("tcInfo", "") else ""
+            )
+
+            val lightningArr = d.optJSONArray("lightning")
+            val lightning = mutableListOf<LightningStrike>()
+            if (lightningArr != null) {
+                for (i in 0 until minOf(lightningArr.length(), 30)) {
+                    val o = lightningArr.optJSONObject(i) ?: continue
+                    lightning.add(
+                        LightningStrike(
+                            date = o.optString("date", ""),
+                            time = o.optString("time", ""),
+                            color = o.optString("color", "#F59E0B")
+                        )
+                    )
+                }
+            }
+
             val tempValue = cur.optDouble("temperature", 0.0)
             val feels = Math.round(cur.optDouble("feelsLike", tempValue))
             val name = weatherName(code)
+            val windSpeedD = cur.optDouble("windSpeed", 0.0)
+            val direction = cur.optInt("windDirection", 0)
             WeatherUi(
                 district = loc.optString("district", "香港"),
                 temp = "${Math.round(tempValue)}°",
@@ -171,14 +304,21 @@ suspend fun fetchWeather(context: Context, lat: Double, lng: Double): WeatherUi?
                 cond = "$name · 体感 ${feels}°",
                 feelsLike = "体感 ${feels}°",
                 humidity = Math.round(cur.optDouble("humidity", 0.0)).toInt(),
-                wind = "${Math.round(cur.optDouble("windSpeed", 0.0))} km/h",
+                wind = "${Math.round(windSpeedD)} km/h",
                 uv = cur.optInt("uvIndex", 0),
                 cloud = Math.round(cur.optDouble("cloudCover", 0.0)).toInt(),
                 rain = if (next3.isEmpty()) "☔ 暂无降雨数据" else "☔ 3 小时降雨 $maxProb%",
                 next3 = next3,
                 hourly = hourly,
                 updateTime = timePart(cur.optString("updateTime", "")),
-                source = d.optString("source", "香港天文台")
+                source = d.optString("source", "香港天文台"),
+                pressure = cur.optInt("pressure", 0),
+                windSpeed = Math.round(windSpeedD).toInt(),
+                windDirection = direction,
+                windDirectionText = windDirectionName(direction),
+                daily = daily,
+                forecast = forecast,
+                lightning = lightning
             )
         } catch (_: Exception) {
             null
@@ -223,10 +363,12 @@ suspend fun fetchMtr(context: Context, lat: Double, lng: Double): MtrUi? =
             }
             val stationLinesArr = station.optJSONArray("lines")
             val stationLines = mutableListOf<String>()
+            val stationLineCodes = mutableListOf<String>()
             if (stationLinesArr != null) {
                 for (i in 0 until stationLinesArr.length()) {
                     val l = stationLinesArr.optJSONObject(i) ?: continue
                     stationLines.add(l.optString("name", ""))
+                    stationLineCodes.add(l.optString("code", ""))
                 }
             }
             val linesArr = d.optJSONArray("lines")
@@ -257,10 +399,12 @@ suspend fun fetchMtr(context: Context, lat: Double, lng: Double): MtrUi? =
             }
             MtrUi(
                 station = station.optString("nameTc", "—"),
+                stationEn = station.optString("nameEn", ""),
                 distance = distance,
                 lines = if (stationLines.isNotEmpty()) stationLines.joinToString(" · ") else "—",
                 next = nextText,
                 stationLines = stationLines,
+                stationLineCodes = stationLineCodes,
                 lineInfos = lineInfos,
                 updateTime = timePart(d.optString("sysTime", ""))
             )
