@@ -275,3 +275,16 @@ fun clearLocalIncome(context: Context) {
         // 忽略
     }
 }
+
+/** 当前本地缓存里某年的记录数（账户中心统计用） */
+fun countLocalIncome(context: Context, year: Int): Int {
+    return try {
+        val db = IncomeDb.open(context)
+        db.rawQuery(
+            "SELECT COUNT(*) FROM income_records WHERE date >= ? AND date < ?",
+            arrayOf(yearStart(year), yearEnd(year))
+        ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+    } catch (_: Exception) {
+        0
+    }
+}

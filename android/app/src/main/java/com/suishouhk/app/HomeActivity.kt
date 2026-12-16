@@ -1,3 +1,6 @@
+// Lucian UX/UI Prompt #041 (notched bottom tab bar) and #420 (feature tiles) · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#041 · https://lucianlabs.dev/uxui-prompt/#420
+// Bottom navigation and home feature tiles adapted for Jetpack Compose.
+
 package com.suishouhk.app
 
 import android.Manifest
@@ -12,13 +15,34 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -41,10 +65,12 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.DirectionsSubway
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material.icons.filled.WbCloudy
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -61,8 +87,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -119,7 +151,7 @@ private fun HomeRoot() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF5F7FB))
+            .background(WarmPage)
     ) {
         Box(
             modifier = Modifier
@@ -127,11 +159,30 @@ private fun HomeRoot() {
                 .fillMaxWidth()
                 .statusBarsPadding()
         ) {
-            when (tab) {
-                0 -> HomeScreen(activity)
-                1 -> PlaceholderScreen("📝", "记事本")
-                2 -> PlaceholderScreen("💸", "杂费")
-                else -> IncomeTab(activity)
+            AnimatedContent(
+                targetState = tab,
+                transitionSpec = {
+                    val forward = targetState > initialState
+                    val enter = slideInHorizontally(
+                        animationSpec = tween(300, easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)),
+                        initialOffsetX = { if (forward) it / 6 else -it / 6 }
+                    ) + fadeIn(tween(240))
+                    val exit = slideOutHorizontally(
+                        animationSpec = tween(230, easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)),
+                        targetOffsetX = { if (forward) -it / 9 else it / 9 }
+                    ) + fadeOut(tween(170))
+                    (enter togetherWith exit).using(SizeTransform(clip = false))
+                },
+                modifier = Modifier.fillMaxSize(),
+                label = "homeTabs"
+            ) { currentTab ->
+                when (currentTab) {
+                    0 -> HomeScreen(activity, onOpenAccount = { tab = 4 })
+                    1 -> NotesScreen(activity)
+                    2 -> PlaceholderScreen("💸", "杂费")
+                    3 -> IncomeTab(activity)
+                    else -> AccountScreen(activity)
+                }
             }
         }
         HomeBottomBar(tab) { tab = it }
@@ -140,27 +191,138 @@ private fun HomeRoot() {
 
 @Composable
 private fun HomeBottomBar(selected: Int, onSelect: (Int) -> Unit) {
-    val items: List<Triple<ImageVector, String, Int>> = listOf(
-        Triple(Icons.Filled.Home, "首页", 0),
-        Triple(Icons.Filled.Description, "记事本", 1),
-        Triple(Icons.Filled.ReceiptLong, "杂费", 2),
-        Triple(Icons.Filled.AccountBalanceWallet, "收入", 3)
+    val items = listOf(
+        Icons.Filled.Home to "首页",
+        Icons.Filled.Description to "记事本",
+        Icons.Filled.ReceiptLong to "杂费",
+        Icons.Filled.AccountBalanceWallet to "收入",
+        Icons.Filled.Person to "我的"
     )
-    NavigationBar(containerColor = Color.White, tonalElevation = 0.dp) {
-        items.forEach { (icon, label, index) ->
-            NavigationBarItem(
-                selected = selected == index,
-                onClick = { onSelect(index) },
-                icon = { Icon(icon, contentDescription = label) },
-                label = { Text(label, fontSize = 11.sp) },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = BrandEmerald,
-                    selectedTextColor = BrandEmerald,
-                    indicatorColor = Color(0xFFECFDF5),
-                    unselectedIconColor = Color(0xFF94A3B8),
-                    unselectedTextColor = Color(0xFF94A3B8)
+    val position by animateFloatAsState(
+        targetValue = selected.toFloat(),
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f),
+        label = "tabPosition"
+    )
+    val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(84.dp + bottomInset)
+    ) {
+        val horizontalPadding = 14.dp
+        val tabWidth = (maxWidth - horizontalPadding * 2) / items.size
+        val bubbleCenter = horizontalPadding + tabWidth * (position + 0.5f)
+        val notchPx = 42.dp
+        val notchCenterY = (-4).dp
+
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .clipToBounds()
+        ) {
+            drawRoundRect(
+                color = Color.White,
+                topLeft = Offset.Zero,
+                size = Size(size.width, size.height),
+                cornerRadius = CornerRadius(28.dp.toPx())
+            )
+            // 方角底部，只保留顶部圆角
+            drawRect(
+                color = Color.White,
+                topLeft = Offset(0f, 28.dp.toPx()),
+                size = Size(size.width, size.height - 28.dp.toPx())
+            )
+            // 选中 Tab 上方为气泡挖出凹槽
+            drawCircle(
+                color = WarmPage,
+                radius = notchPx.toPx(),
+                center = Offset(
+                    (horizontalPadding + tabWidth * (position + 0.5f)).toPx(),
+                    notchCenterY.toPx()
                 )
             )
+        }
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .offset(x = bubbleCenter - 31.dp, y = (-35).dp)
+                .size(62.dp)
+                .shadow(
+                    elevation = 16.dp,
+                    shape = CircleShape,
+                    clip = false,
+                    ambientColor = Color(0xFF5B48FF).copy(alpha = 0.45f),
+                    spotColor = Color(0xFF5B48FF).copy(alpha = 0.55f)
+                )
+                .clip(CircleShape)
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color(0xFF7B61FF), Color(0xFF3D8BFF), Color(0xFF1FB89A))
+                    )
+                )
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(84.dp)
+                .padding(horizontal = horizontalPadding),
+            verticalAlignment = Alignment.Top
+        ) {
+            items.forEachIndexed { index, (icon, label) ->
+                val selectedTab = selected == index
+                val iconOffset by animateDpAsState(
+                    targetValue = if (selectedTab) (-39).dp else 0.dp,
+                    animationSpec = spring(dampingRatio = 0.62f, stiffness = 500f),
+                    label = "tabIconOffset$index"
+                )
+                val iconScale by animateFloatAsState(
+                    targetValue = if (selectedTab) 1.14f else 1f,
+                    animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
+                    label = "tabIconScale$index"
+                )
+                val iconTint by animateColorAsState(
+                    targetValue = if (selectedTab) Color.White else WarmInk3,
+                    animationSpec = tween(200),
+                    label = "tabIconTint$index"
+                )
+                val labelColor by animateColorAsState(
+                    targetValue = if (selectedTab) WarmInk else WarmInk3,
+                    animationSpec = tween(200),
+                    label = "tabLabelColor$index"
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clickable { if (selected != index) onSelect(index) }
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = label,
+                        tint = iconTint,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 22.dp)
+                            .size(26.dp)
+                            .offset(y = iconOffset)
+                            .graphicsLayer {
+                                scaleX = iconScale
+                                scaleY = iconScale
+                            }
+                    )
+                    Text(
+                        text = label,
+                        fontSize = 10.5.sp,
+                        fontWeight = if (selectedTab) FontWeight.Bold else FontWeight.Medium,
+                        color = labelColor,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 11.dp)
+                    )
+                }
+            }
         }
     }
 }
@@ -186,7 +348,7 @@ private fun IncomeTab(activity: ComponentActivity) {
 }
 
 @Composable
-private fun HomeScreen(activity: ComponentActivity) {
+private fun HomeScreen(activity: ComponentActivity, onOpenAccount: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences(Api.PREFS, Context.MODE_PRIVATE) }
 
@@ -255,7 +417,7 @@ private fun HomeScreen(activity: ComponentActivity) {
         loading = false
     }
 
-    // 地铁到站每 30 秒自动刷新（和网站一致）
+    // 地铁到站每 30 秒自动刷新
     LaunchedEffect(locationReady, lat, lng) {
         if (!locationReady) return@LaunchedEffect
         while (true) {
@@ -278,60 +440,123 @@ private fun HomeScreen(activity: ComponentActivity) {
         val week = arrayOf("周日", "周一", "周二", "周三", "周四", "周五", "周六")
         "${c.get(Calendar.MONTH) + 1}月${c.get(Calendar.DAY_OF_MONTH)}日 ${week[c.get(Calendar.DAY_OF_WEEK) - 1]}"
     }
+    val greeting = remember {
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        when {
+            hour < 5 -> "夜深了"
+            hour < 12 -> "早上好"
+            hour < 18 -> "下午好"
+            else -> "晚上好"
+        }
+    }
+    val displayName = remember {
+        prefs.getString("last_username", "").orEmpty().ifBlank { "访客" }
+    }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
-            .padding(top = 6.dp, bottom = 18.dp)
+            .background(WarmPage)
     ) {
-        HomeHeader(date) { refreshKey++ }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            WeatherCard(weather, loading, Modifier.weight(1f)) { showWeather = true }
-            ExchangeCard(exchange, loading, Modifier.weight(1f)) { showExchange = true }
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            MtrCard(mtr, loading, Modifier.weight(1f)) { showMtr = true }
-            BusCard(busFavorites, Modifier.weight(1f)) { showBus = true }
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            HoloCard(Modifier.weight(1f)) {
-                if (!openUrl(context, Api.BASE + "/holo")) {
-                    Toast.makeText(context, "无法打开页面", Toast.LENGTH_SHORT).show()
-                }
-            }
-            WuyueCard(Modifier.weight(1f)) {
-                if (!openUrl(context, Api.BASE + "/wuyue.html")) {
-                    Toast.makeText(context, "无法打开页面", Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = "v${UpdateChecker.versionName(activity)} · 检查更新",
-                fontSize = 11.sp,
-                color = Color(0xFF94A3B8),
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { UpdateChecker.check(activity, true) }
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
+        Canvas(Modifier.fillMaxSize()) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(BrandIndigo.copy(alpha = 0.10f), Color.Transparent),
+                    center = Offset(size.width * 1.02f, -size.height * 0.03f),
+                    radius = size.width * 1.0f
+                ),
+                radius = size.width * 1.0f,
+                center = Offset(size.width * 1.02f, -size.height * 0.03f)
             )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(BrandEmerald.copy(alpha = 0.10f), Color.Transparent),
+                    center = Offset(-size.width * 0.05f, size.height * 0.95f),
+                    radius = size.width * 0.95f
+                ),
+                radius = size.width * 0.95f,
+                center = Offset(-size.width * 0.05f, size.height * 0.95f)
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(top = 6.dp, bottom = 36.dp)
+        ) {
+            RevealOnEnter(index = 0, modifier = Modifier.fillMaxWidth()) {
+                HomeHeader(
+                    date = date,
+                    greeting = greeting,
+                    username = displayName,
+                    loading = loading,
+                    onRefresh = { refreshKey++ },
+                    onAccount = onOpenAccount
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                RevealOnEnter(index = 1, modifier = Modifier.weight(1f)) {
+                    WeatherCard(weather, loading) { showWeather = true }
+                }
+                RevealOnEnter(index = 2, modifier = Modifier.weight(1f)) {
+                    ExchangeCard(exchange, loading) { showExchange = true }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                RevealOnEnter(index = 3, modifier = Modifier.weight(1f)) {
+                    MtrCard(mtr, loading) { showMtr = true }
+                }
+                RevealOnEnter(index = 4, modifier = Modifier.weight(1f)) {
+                    BusCard(busFavorites) { showBus = true }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                RevealOnEnter(index = 5, modifier = Modifier.weight(1f)) {
+                    HoloCard {
+                        if (!openUrl(context, Api.BASE + "/holo")) {
+                            Toast.makeText(context, "无法打开页面", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+                RevealOnEnter(index = 6, modifier = Modifier.weight(1f)) {
+                    WuyueCard {
+                        if (!openUrl(context, Api.BASE + "/wuyue.html")) {
+                            Toast.makeText(context, "无法打开页面", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(18.dp))
+            RevealOnEnter(index = 7, modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = "v${UpdateChecker.versionName(activity)} · 检查更新",
+                        fontSize = 11.sp,
+                        color = WarmInk3,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .pressClickable { UpdateChecker.check(activity, true) }
+                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                    )
+                }
+            }
         }
     }
 
@@ -370,7 +595,14 @@ private fun HomeScreen(activity: ComponentActivity) {
 }
 
 @Composable
-private fun HomeHeader(date: String, onRefresh: () -> Unit) {
+private fun HomeHeader(
+    date: String,
+    greeting: String,
+    username: String,
+    loading: Boolean,
+    onRefresh: () -> Unit,
+    onAccount: () -> Unit
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -378,38 +610,78 @@ private fun HomeHeader(date: String, onRefresh: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = Color.White,
-            shadowElevation = 4.dp,
-            modifier = Modifier.size(40.dp)
+            shape = RoundedCornerShape(14.dp),
+            color = WarmSurface,
+            shadowElevation = 6.dp,
+            border = BorderStroke(1.dp, WarmLine),
+            modifier = Modifier.size(44.dp)
         ) {
             Image(
                 painter = painterResource(R.drawable.ic_logo),
                 contentDescription = null,
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(14.dp))
             )
         }
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(11.dp))
         Column(Modifier.weight(1f)) {
-            Text("随手HK", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ink)
-            Text("香港 · $date", fontSize = 11.sp, color = Muted)
+            Text(
+                "随手HK",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Black,
+                color = WarmInk
+            )
+            Text(
+                "$greeting，$username · $date",
+                fontSize = 11.sp,
+                color = WarmInk3,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
         Box(
             modifier = Modifier
                 .size(40.dp)
                 .clip(CircleShape)
-                .background(Color.White)
-                .border(1.dp, Color(0xFFE7ECF3), CircleShape)
-                .clickable(onClick = onRefresh),
+                .pressClickable(enabled = !loading, onClick = onRefresh)
+                .background(WarmSurface)
+                .border(1.dp, WarmLine, CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                Icons.Filled.Refresh,
-                contentDescription = "刷新",
-                tint = Color(0xFF475569),
-                modifier = Modifier.size(20.dp)
+            if (loading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                    color = BrandEmerald
+                )
+            } else {
+                Icon(
+                    Icons.Filled.Refresh,
+                    contentDescription = "刷新",
+                    tint = WarmInk2,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .pressClickable(onClick = onAccount)
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color(0xFF7B61FF), Color(0xFF3D8BFF), Color(0xFF1FB89A))
+                    )
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                username.trim().take(1).uppercase().ifEmpty { "访" },
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.White
             )
         }
     }
@@ -418,49 +690,80 @@ private fun HomeHeader(date: String, onRefresh: () -> Unit) {
 private fun loadingText(loading: Boolean): String = if (loading) "加载中…" else "获取失败"
 
 @Composable
-private fun WeatherCard(data: WeatherUi?, loading: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun HomeCardContainer(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val shape = RoundedCornerShape(22.dp)
     Box(
         modifier = modifier
-            .height(156.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF3B82F6), Color(0xFF4338CA))))
-            .clickable(onClick = onClick)
-            .padding(14.dp)
+            .fillMaxWidth()
+            .height(160.dp)
+            .shadow(
+                elevation = 6.dp,
+                shape = shape,
+                clip = false,
+                ambientColor = Color(0x16000000),
+                spotColor = Color(0x16000000)
+            )
+            .clip(shape)
+            .pressClickable(onClick = onClick)
+            .background(WarmSurface)
+            .border(1.dp, WarmLine, shape)
+            .padding(14.dp),
+        content = content
+    )
+}
+
+@Composable
+private fun FeatureTile(icon: ImageVector, background: Color, tint: Color) {
+    Box(
+        modifier = Modifier
+            .size(42.dp)
+            .clip(RoundedCornerShape(13.dp))
+            .background(background),
+        contentAlignment = Alignment.Center
     ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(22.dp)
+        )
+    }
+}
+
+@Composable
+private fun WeatherCard(data: WeatherUi?, loading: Boolean, onClick: () -> Unit) {
+    HomeCardContainer(onClick = onClick) {
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Filled.WbCloudy,
-                    contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.9f),
-                    modifier = Modifier.size(15.dp)
-                )
-                Spacer(Modifier.width(5.dp))
-                Text(
-                    "天气",
-                    color = Color.White.copy(alpha = 0.9f),
-                    fontSize = 11.sp,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    data?.district ?: "香港",
-                    color = Color.White.copy(alpha = 0.7f),
-                    fontSize = 10.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                FeatureTile(Icons.Filled.WbCloudy, Color(0xFFE3F1FF), Color(0xFF2F7FD8))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("天气", fontSize = 11.sp, color = WarmInk3, fontWeight = FontWeight.Medium)
+                    Text(
+                        data?.district ?: "香港",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = WarmInk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 data?.temp ?: "--°",
-                color = Color.White,
+                color = WarmInk,
                 fontSize = 32.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Black
             )
             Spacer(Modifier.height(2.dp))
             Text(
                 data?.cond ?: loadingText(loading),
-                color = Color.White.copy(alpha = 0.9f),
+                color = WarmInk2,
                 fontSize = 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -469,7 +772,7 @@ private fun WeatherCard(data: WeatherUi?, loading: Boolean, modifier: Modifier =
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     data?.rain ?: if (loading) "正在加载…" else "点击查看详情",
-                    color = Color.White.copy(alpha = 0.8f),
+                    color = WarmInk3,
                     fontSize = 10.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -478,8 +781,8 @@ private fun WeatherCard(data: WeatherUi?, loading: Boolean, modifier: Modifier =
                 Icon(
                     Icons.Filled.ChevronRight,
                     contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.7f),
-                    modifier = Modifier.size(14.dp)
+                    tint = WarmInk3,
+                    modifier = Modifier.size(15.dp)
                 )
             }
         }
@@ -487,42 +790,34 @@ private fun WeatherCard(data: WeatherUi?, loading: Boolean, modifier: Modifier =
 }
 
 @Composable
-private fun ExchangeCard(data: ExchangeUi?, loading: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Box(
-        modifier = modifier
-            .height(156.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF10B981), Color(0xFF0F766E))))
-            .clickable(onClick = onClick)
-            .padding(14.dp)
-    ) {
+private fun ExchangeCard(data: ExchangeUi?, loading: Boolean, onClick: () -> Unit) {
+    HomeCardContainer(onClick = onClick) {
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Filled.CurrencyExchange,
-                    contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.9f),
-                    modifier = Modifier.size(15.dp)
-                )
-                Spacer(Modifier.width(5.dp))
-                Text(
-                    "HK$100 兑换",
-                    color = Color.White.copy(alpha = 0.9f),
-                    fontSize = 11.sp
-                )
+                FeatureTile(Icons.Filled.CurrencyExchange, Color(0xFFDFF7EE), Color(0xFF119C72))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("汇率", fontSize = 11.sp, color = WarmInk3, fontWeight = FontWeight.Medium)
+                    Text(
+                        "HK$100 兑换",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = WarmInk
+                    )
+                }
             }
             Spacer(Modifier.height(8.dp))
             Text(
                 data?.value ?: "¥--",
-                color = Color.White,
-                fontSize = 27.sp,
-                fontWeight = FontWeight.Bold
+                color = WarmInk,
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Black
             )
             Spacer(Modifier.weight(1f))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     data?.sub ?: loadingText(loading),
-                    color = Color.White.copy(alpha = 0.8f),
+                    color = WarmInk3,
                     fontSize = 10.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -531,8 +826,8 @@ private fun ExchangeCard(data: ExchangeUi?, loading: Boolean, modifier: Modifier
                 Icon(
                     Icons.Filled.ChevronRight,
                     contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.7f),
-                    modifier = Modifier.size(14.dp)
+                    tint = WarmInk3,
+                    modifier = Modifier.size(15.dp)
                 )
             }
         }
@@ -540,50 +835,36 @@ private fun ExchangeCard(data: ExchangeUi?, loading: Boolean, modifier: Modifier
 }
 
 @Composable
-private fun MtrCard(data: MtrUi?, loading: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Box(
-        modifier = modifier
-            .height(156.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFFF97316), Color(0xFFDC2626))))
-            .clickable(onClick = onClick)
-            .padding(14.dp)
-    ) {
+private fun MtrCard(data: MtrUi?, loading: Boolean, onClick: () -> Unit) {
+    HomeCardContainer(onClick = onClick) {
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Filled.DirectionsSubway,
-                    contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.9f),
-                    modifier = Modifier.size(15.dp)
-                )
-                Spacer(Modifier.width(5.dp))
-                Text(
-                    "地铁",
-                    color = Color.White.copy(alpha = 0.9f),
-                    fontSize = 11.sp,
-                    modifier = Modifier.weight(1f)
-                )
-                if (data != null) {
+                FeatureTile(Icons.Filled.DirectionsSubway, Color(0xFFFFF1DE), Color(0xFFD6731E))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("地铁", fontSize = 11.sp, color = WarmInk3, fontWeight = FontWeight.Medium)
+                    Text(
+                        data?.station ?: "最近车站",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = WarmInk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (data?.distance?.isNotEmpty() == true) {
                     Text(
                         data.distance,
-                        color = Color.White.copy(alpha = 0.7f),
-                        fontSize = 10.sp
+                        fontSize = 10.sp,
+                        color = WarmInk3
                     )
                 }
             }
-            Spacer(Modifier.height(3.dp))
-            Text(
-                data?.station ?: "--",
-                color = Color.White,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(6.dp))
             Text(
                 data?.lines ?: loadingText(loading),
-                color = Color.White.copy(alpha = 0.8f),
                 fontSize = 10.sp,
+                color = WarmInk2,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -591,7 +872,7 @@ private fun MtrCard(data: MtrUi?, loading: Boolean, modifier: Modifier = Modifie
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     data?.next ?: "下一班 --",
-                    color = Color.White.copy(alpha = 0.9f),
+                    color = WarmInk2,
                     fontSize = 11.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -600,8 +881,8 @@ private fun MtrCard(data: MtrUi?, loading: Boolean, modifier: Modifier = Modifie
                 Icon(
                     Icons.Filled.ChevronRight,
                     contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.7f),
-                    modifier = Modifier.size(14.dp)
+                    tint = WarmInk3,
+                    modifier = Modifier.size(15.dp)
                 )
             }
         }
@@ -609,35 +890,19 @@ private fun MtrCard(data: MtrUi?, loading: Boolean, modifier: Modifier = Modifie
 }
 
 @Composable
-private fun BusCard(favorites: List<BusFavorite>, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Box(
-        modifier = modifier
-            .height(156.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF0EA5E9), Color(0xFF2563EB))))
-            .clickable(onClick = onClick)
-            .padding(14.dp)
-    ) {
+private fun BusCard(favorites: List<BusFavorite>, onClick: () -> Unit) {
+    HomeCardContainer(onClick = onClick) {
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Filled.DirectionsBus,
-                    contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.9f),
-                    modifier = Modifier.size(15.dp)
-                )
-                Spacer(Modifier.width(5.dp))
-                Text(
-                    "巴士",
-                    color = Color.White.copy(alpha = 0.9f),
-                    fontSize = 11.sp,
-                    modifier = Modifier.weight(1f)
-                )
-                if (favorites.isNotEmpty()) {
+                FeatureTile(Icons.Filled.DirectionsBus, Color(0xFFE0F2FE), Color(0xFF0284C7))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("巴士", fontSize = 11.sp, color = WarmInk3, fontWeight = FontWeight.Medium)
                     Text(
-                        "${favorites.size} 个收藏",
-                        color = Color.White.copy(alpha = 0.65f),
-                        fontSize = 9.sp
+                        if (favorites.isEmpty()) "到站时间" else "${favorites.size} 个收藏",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = WarmInk
                     )
                 }
             }
@@ -649,87 +914,65 @@ private fun BusCard(favorites: List<BusFavorite>, modifier: Modifier = Modifier,
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Icon(
-                        Icons.Filled.DirectionsBus,
-                        contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.85f),
-                        modifier = Modifier.size(26.dp)
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "添加收藏路线",
-                        color = Color.White.copy(alpha = 0.92f),
-                        fontSize = 11.sp
-                    )
+                    Text("点击搜索路线", fontSize = 11.sp, color = WarmInk2)
                     Spacer(Modifier.height(2.dp))
-                    Text(
-                        "搜索路线查看实时到站",
-                        color = Color.White.copy(alpha = 0.65f),
-                        fontSize = 9.sp
-                    )
+                    Text("查看实时到站", fontSize = 10.sp, color = WarmInk3)
                 }
             } else {
-                Spacer(Modifier.height(4.dp))
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                        .weight(1f)
+                        .padding(top = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    favorites.take(3).forEach { fav ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                    favorites.take(2).forEach { fav ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 fav.route,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White,
+                                color = BrandIndigo,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(Color.White.copy(alpha = 0.2f))
+                                    .clip(RoundedCornerShape(5.dp))
+                                    .background(Color(0xFFF1EDFF))
                                     .padding(horizontal = 4.dp, vertical = 1.dp)
                             )
-                            Spacer(Modifier.width(4.dp))
+                            Spacer(Modifier.width(5.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     fav.destTc,
                                     fontSize = 10.sp,
-                                    color = Color.White,
+                                    color = WarmInk,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     fav.stopName,
                                     fontSize = 8.sp,
-                                    color = Color.White.copy(alpha = 0.65f),
+                                    color = WarmInk3,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
                     }
-                    if (favorites.size > 3) {
+                    if (favorites.size > 2) {
                         Text(
-                            "+${favorites.size - 3} 更多",
+                            "+${favorites.size - 2} 更多",
                             fontSize = 8.sp,
-                            color = Color.White.copy(alpha = 0.6f)
+                            color = WarmInk3
                         )
                     }
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.weight(1f))
-                Text(
-                    "查看详情",
-                    fontSize = 9.sp,
-                    color = Color.White.copy(alpha = 0.7f)
-                )
+                Text("查看详情", fontSize = 9.sp, color = WarmInk3)
                 Icon(
                     Icons.Filled.ChevronRight,
                     contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.7f),
+                    tint = WarmInk3,
                     modifier = Modifier.size(14.dp)
                 )
             }
@@ -738,19 +981,40 @@ private fun BusCard(favorites: List<BusFavorite>, modifier: Modifier = Modifier,
 }
 
 @Composable
-private fun HoloCard(modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun HoloCard(onClick: () -> Unit) {
+    val shape = RoundedCornerShape(22.dp)
     Box(
-        modifier = modifier
+        modifier = Modifier
+            .fillMaxWidth()
             .height(126.dp)
-            .clip(RoundedCornerShape(22.dp))
+            .shadow(
+                elevation = 6.dp,
+                shape = shape,
+                clip = false,
+                ambientColor = Color(0x16000000),
+                spotColor = Color(0x16000000)
+            )
+            .clip(shape)
+            .pressClickable(onClick = onClick)
             .background(
                 Brush.linearGradient(
                     listOf(Color(0xFF6366F1), Color(0xFFA855F7), Color(0xFFD946EF))
                 )
             )
-            .clickable(onClick = onClick)
             .padding(14.dp)
     ) {
+        Canvas(Modifier.matchParentSize()) {
+            drawCircle(
+                color = Color.White.copy(alpha = 0.15f),
+                radius = size.width * 0.42f,
+                center = Offset(size.width * 1.0f, -size.height * 0.1f)
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.08f),
+                radius = size.width * 0.35f,
+                center = Offset(0f, size.height * 1.1f)
+            )
+        }
         Row(
             modifier = Modifier.fillMaxSize(),
             verticalAlignment = Alignment.CenterVertically
@@ -780,15 +1044,31 @@ private fun HoloCard(modifier: Modifier = Modifier, onClick: () -> Unit) {
 }
 
 @Composable
-private fun WuyueCard(modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun WuyueCard(onClick: () -> Unit) {
+    val shape = RoundedCornerShape(22.dp)
     Box(
-        modifier = modifier
+        modifier = Modifier
+            .fillMaxWidth()
             .height(126.dp)
-            .clip(RoundedCornerShape(22.dp))
+            .shadow(
+                elevation = 6.dp,
+                shape = shape,
+                clip = false,
+                ambientColor = Color(0x16000000),
+                spotColor = Color(0x16000000)
+            )
+            .clip(shape)
+            .pressClickable(onClick = onClick)
             .background(Brush.linearGradient(listOf(Color(0xFF0F172A), Color(0xFF064E3B))))
-            .clickable(onClick = onClick)
             .padding(14.dp)
     ) {
+        Canvas(Modifier.matchParentSize()) {
+            drawCircle(
+                color = Color.White.copy(alpha = 0.05f),
+                radius = size.width * 0.38f,
+                center = Offset(size.width * 0.95f, size.height * 0.1f)
+            )
+        }
         Row(
             modifier = Modifier.fillMaxSize(),
             verticalAlignment = Alignment.CenterVertically
