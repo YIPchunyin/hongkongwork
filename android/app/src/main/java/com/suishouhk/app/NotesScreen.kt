@@ -12,6 +12,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -135,6 +136,8 @@ internal fun NotesScreen(activity: ComponentActivity) {
     var editingNote by remember { mutableStateOf<NoteItem?>(null) }
     var detailNote by remember { mutableStateOf<NoteItem?>(null) }
     var deleteTarget by remember { mutableStateOf<NoteItem?>(null) }
+    var viewerModels by remember { mutableStateOf<List<Any>>(emptyList()) }
+    var viewerIndex by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(searchInput) {
         delay(350)
@@ -180,6 +183,17 @@ internal fun NotesScreen(activity: ComponentActivity) {
     fun openEditor(note: NoteItem?) {
         editingNote = note
         showEditor = true
+    }
+
+    fun openImageViewer(images: List<NoteImage>, startIndex: Int) {
+        val models = images.map { image ->
+            val raw = image.url.ifEmpty { image.thumbUrl }
+            val url = if (raw.startsWith("http")) raw else Api.BASE + raw
+            url as Any
+        }
+        if (models.isEmpty()) return
+        viewerModels = models
+        viewerIndex = startIndex.coerceIn(0, models.size - 1)
     }
 
     fun loadMore() {
@@ -302,6 +316,9 @@ internal fun NotesScreen(activity: ComponentActivity) {
                             note = note,
                             accent = noteAccent(index),
                             onClick = { detailNote = note },
+                            onImageClick = { imageIndex ->
+                                openImageViewer(note.images, imageIndex)
+                            },
                             onEdit = { openEditor(note) },
                             onDelete = { deleteTarget = note }
                         )
@@ -374,6 +391,9 @@ internal fun NotesScreen(activity: ComponentActivity) {
         NoteDetailDialog(
             note = detail,
             onDismiss = { detailNote = null },
+            onImageClick = { imageIndex ->
+                openImageViewer(detail.images, imageIndex)
+            },
             onEdit = {
                 detailNote = null
                 openEditor(detail)
@@ -430,6 +450,14 @@ internal fun NotesScreen(activity: ComponentActivity) {
             dismissButton = {
                 TextButton(onClick = { deleteTarget = null }) { Text("取消") }
             }
+        )
+    }
+
+    if (viewerModels.isNotEmpty()) {
+        ZoomableMediaViewer(
+            models = viewerModels,
+            initialIndex = viewerIndex,
+            onDismiss = { viewerModels = emptyList() }
         )
     }
 }
@@ -795,6 +823,7 @@ private fun NoteCard(
     note: NoteItem,
     accent: Color,
     onClick: () -> Unit,
+    onImageClick: (Int) -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -819,7 +848,7 @@ private fun NoteCard(
                 .background(accent)
         )
         if (note.images.isNotEmpty()) {
-            NoteImageStrip(note.images)
+            NoteImageStrip(note.images, onImageClick)
         }
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
             if (note.title.isNotEmpty()) {
@@ -895,7 +924,7 @@ private fun NoteCard(
 }
 
 @Composable
-private fun NoteImageStrip(images: List<NoteImage>) {
+private fun NoteImageStrip(images: List<NoteImage>, onImageClick: (Int) -> Unit) {
     val shown = images.take(3)
     Row(
         modifier = Modifier
@@ -909,6 +938,7 @@ private fun NoteImageStrip(images: List<NoteImage>) {
                     .weight(1f)
                     .fillMaxHeight()
                     .background(Color(0xFFF0ECE6))
+                    .clickable { onImageClick(index) }
             ) {
                 AsyncImage(
                     model = image.displayUrl,
@@ -940,6 +970,7 @@ private fun NoteImageStrip(images: List<NoteImage>) {
 private fun NoteDetailDialog(
     note: NoteItem,
     onDismiss: () -> Unit,
+    onImageClick: (Int) -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -989,17 +1020,22 @@ private fun NoteDetailDialog(
                     )
                     Spacer(Modifier.height(12.dp))
                 }
-                note.images.forEach { image ->
-                    AsyncImage(
-                        model = image.displayUrl,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
+                note.images.forEachIndexed { imageIndex, image ->
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 180.dp, max = 320.dp)
                             .clip(RoundedCornerShape(14.dp))
                             .background(Color(0xFFF0ECE6))
-                    )
+                            .clickable { onImageClick(imageIndex) }
+                    ) {
+                        AsyncImage(
+                            model = image.displayUrl,
+                            contentDescription = "查看图片，点击放大",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                     Spacer(Modifier.height(8.dp))
                 }
                 Spacer(Modifier.height(4.dp))

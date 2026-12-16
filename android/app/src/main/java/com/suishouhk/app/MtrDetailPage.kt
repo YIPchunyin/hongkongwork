@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -37,6 +38,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -143,6 +147,7 @@ internal fun MtrDetailPage(
 
 @Composable
 private fun MtrContent(data: MtrUi) {
+    var showMap by remember { mutableStateOf(false) }
     val transition = rememberInfiniteTransition(label = "mtrLive")
     val liveAlpha by transition.animateFloat(
         initialValue = 0.35f,
@@ -251,6 +256,40 @@ private fun MtrContent(data: MtrUi) {
             }
         }
 
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .pressClickable { showMap = true }
+                .background(WarmSurface)
+                .border(1.dp, WarmLine, RoundedCornerShape(18.dp))
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("🗺️", fontSize = 20.sp)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "显示全部线路图",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = WarmInk
+                )
+                Spacer(Modifier.height(1.dp))
+                Text(
+                    "港铁全线高清大图 · 支持缩放拖动",
+                    fontSize = 10.sp,
+                    color = WarmInk3
+                )
+            }
+            Icon(
+                Icons.Filled.ChevronRight,
+                contentDescription = null,
+                tint = WarmInk3,
+                modifier = Modifier.size(18.dp)
+            )
+        }
         Spacer(Modifier.height(14.dp))
         if (data.lineInfos.isEmpty()) {
             Surface(
@@ -281,6 +320,15 @@ private fun MtrContent(data: MtrUi) {
             "数据来源：港铁实时到站 · 每 30 秒自动更新",
             fontSize = 10.sp,
             color = WarmInk3
+        )
+    }
+
+    if (showMap) {
+        ZoomableMediaViewer(
+            models = listOf<Any>(R.drawable.mtr_map),
+            initialIndex = 0,
+            title = "港铁线路图",
+            onDismiss = { showMap = false }
         )
     }
 }
