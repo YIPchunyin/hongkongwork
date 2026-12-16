@@ -1,5 +1,20 @@
+// Lucian UX/UI Prompt #095 (Bar chart that changes shape) and #039 (Sliding pill tabs) · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#095 · https://lucianlabs.dev/uxui-prompt/#039
+// Monthly rest-days chart and old/new style switch adapted for Jetpack Compose.
+
 package com.suishouhk.app
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -13,8 +28,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,10 +40,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +56,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
@@ -126,7 +147,12 @@ internal fun IncomeChartsSection(
 }
 
 @Composable
-private fun ChartCard(title: String, trailing: String? = null, content: @Composable ColumnScope.() -> Unit) {
+private fun ChartCard(
+    title: String,
+    trailing: String? = null,
+    trailingContent: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = Color.White,
@@ -149,7 +175,9 @@ private fun ChartCard(title: String, trailing: String? = null, content: @Composa
                     color = Color(0xFF475569),
                     modifier = Modifier.weight(1f)
                 )
-                if (trailing != null) {
+                if (trailingContent != null) {
+                    trailingContent()
+                } else if (trailing != null) {
                     Text(trailing, fontSize = 10.sp, color = Color(0xFF94A3B8))
                 }
             }
@@ -1244,54 +1272,7 @@ internal fun IncomeAnnualSection(items: List<IncomeItem>, stats: IncomeStats?, y
             )
         }
 
-        // 每月休息天数明细
-        ChartCard(title = "🌙 每月休息天数") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("全年 单工 ", fontSize = 9.sp, color = Color(0xFF94A3B8))
-                Text(
-                    "${annual.singleDays}",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF059669)
-                )
-                Text(" 天 · 双工 ", fontSize = 9.sp, color = Color(0xFF94A3B8))
-                Text(
-                    "${annual.doubleDays}",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF7C3AED)
-                )
-                Text(" 天", fontSize = 9.sp, color = Color(0xFF94A3B8))
-            }
-            Spacer(Modifier.height(8.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (row in 0 until 3) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (col in 0 until 4) {
-                            val month = row * 4 + col + 1
-                            MonthRestCell(
-                                year = year,
-                                month = month,
-                                rest = annual.monthlyRestDays[month - 1].toInt(),
-                                single = annual.monthlySingleDays[month - 1],
-                                double = annual.monthlyDoubleDays[month - 1],
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "单工 = 当天只上 1 个班次；双工 = 当天上 2 个或以上班次",
-                fontSize = 9.sp,
-                color = Color(0xFF94A3B8)
-            )
-        }
+        MonthlyRestCard(year, annual)
 
         // Single vs double
         ChartCard(title = "⚖️ 单工 vs 双工") {
@@ -1646,4 +1627,472 @@ private fun AnnualMetricCard(
             }
         }
     }
+}
+
+
+private val RestChartHeight = 136.dp
+private val RestMaxBarHeight = 104.dp
+
+@Composable
+private fun MonthlyRestCard(year: Int, annual: AnnualSummary) {
+    var style by rememberSaveable(year) { mutableStateOf(0) }
+    val defaultMonth = if (year == LocalDate.now().year) LocalDate.now().monthValue else 1
+    var selectedMonth by rememberSaveable(year) { mutableStateOf(defaultMonth) }
+
+    ChartCard(
+        title = "🌙 每月休息天数",
+        trailingContent = {
+            RestStyleToggle(style = style, onChange = { style = it })
+        }
+    ) {
+        AnimatedContent(
+            targetState = style,
+            transitionSpec = {
+                (fadeIn(tween(220)) + slideInVertically(
+                    animationSpec = tween(260),
+                    initialOffsetY = { it / 12 }
+                )) togetherWith (fadeOut(tween(140)) + slideOutVertically(
+                    animationSpec = tween(200),
+                    targetOffsetY = { -it / 12 }
+                ))
+            },
+            label = "monthlyRestStyle"
+        ) { currentStyle ->
+            if (currentStyle == 0) {
+                NewMonthlyRestStyle(year, annual, selectedMonth) { selectedMonth = it }
+            } else {
+                OldMonthlyRestStyle(year, annual)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RestStyleToggle(style: Int, onChange: (Int) -> Unit) {
+    val indicatorX by animateDpAsState(
+        targetValue = if (style == 0) 0.dp else 46.dp,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = 520f),
+        label = "restStylePill"
+    )
+    Row(
+        modifier = Modifier
+            .width(96.dp)
+            .height(30.dp)
+            .clip(RoundedCornerShape(15.dp))
+            .background(Color(0xFFF1F5F9))
+            .padding(2.dp)
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .offset(x = indicatorX)
+                    .width(46.dp)
+                    .height(26.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(Color(0xFF0F172A))
+            )
+            Row(Modifier.fillMaxSize()) {
+                RestStyleLabel("新版", style == 0, Modifier.weight(1f)) {
+                    if (style != 0) onChange(0)
+                }
+                RestStyleLabel("旧版", style == 1, Modifier.weight(1f)) {
+                    if (style != 1) onChange(1)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RestStyleLabel(
+    text: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val color by animateColorAsState(
+        targetValue = if (selected) Color.White else Color(0xFF94A3B8),
+        label = "restStyleLabelColor"
+    )
+    Box(
+        modifier = modifier.fillMaxHeight().clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text,
+            fontSize = 10.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = color
+        )
+    }
+}
+
+@Composable
+private fun NewMonthlyRestStyle(
+    year: Int,
+    annual: AnnualSummary,
+    selectedMonth: Int,
+    onSelectMonth: (Int) -> Unit
+) {
+    val monthValues = (0 until 12).map { annual.monthlyRestDays[it].toInt() }
+    val restRate = if (annual.totalDays > 0) annual.restDays * 100.0 / annual.totalDays else 0.0
+    val avgRest = annual.restDays / 12.0
+    val maxRest = maxOf(monthValues.maxOrNull() ?: 0, 1)
+
+    Column {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            RestMetricTile(
+                title = "全年休息",
+                value = "${annual.restDays}",
+                unit = "天",
+                background = Color(0xFFFFF7E6),
+                color = Color(0xFFD97706),
+                modifier = Modifier.weight(1f)
+            )
+            RestMetricTile(
+                title = "休息率",
+                value = String.format(Locale.US, "%.0f", restRate),
+                unit = "%",
+                background = Color(0xFFFFF1F2),
+                color = Color(0xFFE11D48),
+                modifier = Modifier.weight(1f)
+            )
+            RestMetricTile(
+                title = "月均",
+                value = String.format(Locale.US, "%.1f", avgRest),
+                unit = "天",
+                background = Color(0xFFEEF2FF),
+                color = Color(0xFF4F46E5),
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+
+        Box(Modifier.fillMaxWidth().height(RestChartHeight)) {
+            Canvas(Modifier.matchParentSize()) {
+                for (i in 1..3) {
+                    val y = size.height - RestMaxBarHeight.toPx() * i / 3f
+                    drawLine(
+                        color = Color(0xFFF1F5F9),
+                        start = Offset(0f, y),
+                        end = Offset(size.width, y),
+                        strokeWidth = 1.dp.toPx()
+                    )
+                }
+            }
+            Row(Modifier.fillMaxSize()) {
+                monthValues.forEachIndexed { index, rest ->
+                    RestChartBar(
+                        month = index + 1,
+                        rest = rest,
+                        maxRest = maxRest,
+                        selected = selectedMonth == index + 1,
+                        onClick = { onSelectMonth(index + 1) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+            Canvas(Modifier.matchParentSize()) {
+                val avgFraction = (avgRest / maxRest.toFloat()).toFloat().coerceIn(0f, 1f)
+                val y = size.height - RestMaxBarHeight.toPx() * avgFraction
+                drawLine(
+                    color = Color(0xFF4F46E5).copy(alpha = 0.5f),
+                    start = Offset(0f, y),
+                    end = Offset(size.width, y),
+                    strokeWidth = 1.5.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(
+                        intervals = floatArrayOf(5.dp.toPx(), 4.dp.toPx())
+                    )
+                )
+            }
+        }
+
+        Row(Modifier.fillMaxWidth()) {
+            for (m in 1..12) {
+                Box(
+                    modifier = Modifier.weight(1f).clickable { onSelectMonth(m) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        "${m}月",
+                        fontSize = 9.sp,
+                        fontWeight = if (m == selectedMonth) FontWeight.Bold else FontWeight.Medium,
+                        color = if (m == selectedMonth) Color(0xFFD97706) else Color(0xFF94A3B8)
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        SelectedRestMonth(year, annual, selectedMonth)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "全年 单工 ${annual.singleDays} 天 · 双工 ${annual.doubleDays} 天",
+            fontSize = 9.sp,
+            color = Color(0xFF94A3B8)
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "单工 = 当天只上 1 个班次；双工 = 当天上 2 个或以上班次",
+            fontSize = 9.sp,
+            color = Color(0xFF94A3B8)
+        )
+    }
+}
+
+@Composable
+private fun RestMetricTile(
+    title: String,
+    value: String,
+    unit: String,
+    background: Color,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(background)
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+    ) {
+        Text(
+            title,
+            fontSize = 9.sp,
+            color = color.copy(alpha = 0.8f),
+            maxLines = 1
+        )
+        Spacer(Modifier.height(2.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                value,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Black,
+                color = color,
+                maxLines = 1
+            )
+            Spacer(Modifier.width(2.dp))
+            Text(
+                unit,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Medium,
+                color = color.copy(alpha = 0.8f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun RestChartBar(
+    month: Int,
+    rest: Int,
+    maxRest: Int,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val barScale = remember(month) { Animatable(0f) }
+    LaunchedEffect(rest, maxRest) {
+        barScale.snapTo(0f)
+        barScale.animateTo(
+            targetValue = rest.toFloat(),
+            animationSpec = tween(
+                durationMillis = 650,
+                delayMillis = month * 25,
+                easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
+            )
+        )
+    }
+    val fraction = if (rest <= 0) 0f else (barScale.value / maxRest.toFloat()).coerceIn(0f, 1f)
+    val barHeight = if (rest <= 0) 3.dp else (RestMaxBarHeight * fraction).coerceAtLeast(3.dp)
+    val baseColor = when {
+        rest <= 0 -> Color(0xFFE2E8F0)
+        selected -> Color(0xFFF59E0B)
+        else -> Color(0xFFFBBF24)
+    }
+    Box(
+        modifier = modifier
+            .fillMaxHeight()
+            .background(
+                color = if (selected) Color(0xFFFFFBEB) else Color.Transparent,
+                shape = RoundedCornerShape(10.dp)
+            )
+            .clickable(onClick = onClick)
+    ) {
+        if (rest > 0) {
+            Text(
+                "$rest",
+                modifier = Modifier.align(Alignment.TopCenter),
+                fontSize = 8.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = if (selected) Color(0xFFD97706) else Color(0xFF94A3B8)
+            )
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .width(if (selected) 14.dp else 11.dp)
+                .height(barHeight)
+                .clip(
+                    RoundedCornerShape(
+                        topStart = 6.dp,
+                        topEnd = 6.dp,
+                        bottomStart = 2.dp,
+                        bottomEnd = 2.dp
+                    )
+                )
+                .background(
+                    Brush.verticalGradient(
+                        listOf(baseColor, baseColor.copy(alpha = if (rest <= 0) 1f else 0.75f))
+                    )
+                )
+        )
+    }
+}
+
+@Composable
+private fun SelectedRestMonth(year: Int, annual: AnnualSummary, month: Int) {
+    val rest = annual.monthlyRestDays.getOrElse(month - 1) { 0f }.toInt()
+    val total = YearMonth.of(year, month).lengthOfMonth()
+    val pct = if (total > 0) rest * 100f / total else 0f
+    val single = annual.monthlySingleDays.getOrElse(month - 1) { 0 }
+    val double = annual.monthlyDoubleDays.getOrElse(month - 1) { 0 }
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = Color(0xFFFFFBEB),
+        border = BorderStroke(1.dp, Color(0xFFFDE68A)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        "${month}月",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF334155)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        "$rest",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Black,
+                        color = Color(0xFFD97706)
+                    )
+                    Text(
+                        " 天 / $total 天",
+                        fontSize = 9.sp,
+                        color = Color(0xFF94A3B8)
+                    )
+                }
+                Spacer(Modifier.height(3.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "休息率 ${String.format(Locale.US, "%.0f", pct)}%",
+                        fontSize = 10.sp,
+                        color = Color(0xFF64748B)
+                    )
+                    RestMiniChip("单$single", Color(0xFFECFDF5), Color(0xFF059669))
+                    RestMiniChip("双$double", Color(0xFFF5F3FF), Color(0xFF7C3AED))
+                }
+            }
+            Box(
+                modifier = Modifier.size(52.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(Modifier.fillMaxSize()) {
+                    drawArc(
+                        color = Color(0xFFFDE68A),
+                        startAngle = -90f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round)
+                    )
+                    drawArc(
+                        color = Color(0xFFF59E0B),
+                        startAngle = -90f,
+                        sweepAngle = 360f * (pct.coerceIn(0f, 100f) / 100f),
+                        useCenter = false,
+                        style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round)
+                    )
+                }
+                Text(
+                    String.format(Locale.US, "%.0f%%", pct),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFD97706)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RestMiniChip(text: String, background: Color, color: Color) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(background)
+            .padding(horizontal = 6.dp, vertical = 2.dp)
+    ) {
+        Text(
+            text,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = color
+        )
+    }
+}
+
+@Composable
+private fun OldMonthlyRestStyle(year: Int, annual: AnnualSummary) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.End,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("全年 单工 ", fontSize = 9.sp, color = Color(0xFF94A3B8))
+        Text(
+            "${annual.singleDays}",
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF059669)
+        )
+        Text(" 天 · 双工 ", fontSize = 9.sp, color = Color(0xFF94A3B8))
+        Text(
+            "${annual.doubleDays}",
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF7C3AED)
+        )
+        Text(" 天", fontSize = 9.sp, color = Color(0xFF94A3B8))
+    }
+    Spacer(Modifier.height(8.dp))
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (row in 0 until 3) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (col in 0 until 4) {
+                    val month = row * 4 + col + 1
+                    MonthRestCell(
+                        year = year,
+                        month = month,
+                        rest = annual.monthlyRestDays[month - 1].toInt(),
+                        single = annual.monthlySingleDays[month - 1],
+                        double = annual.monthlyDoubleDays[month - 1],
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+    Text(
+        "单工 = 当天只上 1 个班次；双工 = 当天上 2 个或以上班次",
+        fontSize = 9.sp,
+        color = Color(0xFF94A3B8)
+    )
 }
