@@ -74,7 +74,7 @@ private val RestockCross = Color(0xFFEF4444)
 private val RestockPending = Color(0xFF94A3B8)
 
 @Composable
-internal fun RestockScreen() {
+internal fun RestockScreen(isActive: Boolean = true) {
     val context = LocalContext.current
     var lists by remember { mutableStateOf(loadRestockLists(context)) }
     var activeId by remember { mutableStateOf<Long?>(null) }
@@ -103,7 +103,7 @@ internal fun RestockScreen() {
         activeId = created.id
     }
 
-    BackHandler(enabled = activeId != null || showImport) {
+    BackHandler(enabled = isActive && (activeId != null || showImport)) {
         if (showImport) showImport = false else activeId = null
     }
 

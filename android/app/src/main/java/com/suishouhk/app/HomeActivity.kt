@@ -15,18 +15,10 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -80,6 +72,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -96,6 +90,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -132,7 +127,17 @@ class HomeActivity : ComponentActivity() {
 @Composable
 private fun HomeRoot() {
     val activity = LocalContext.current as ComponentActivity
+    val focusManager = LocalFocusManager.current
     var tab by rememberSaveable { mutableStateOf(0) }
+    val visitedPages = remember { mutableStateListOf(tab) }
+
+    fun selectTab(index: Int) {
+        if (index !in visitedPages) visitedPages.add(index)
+        if (tab != index) {
+            tab = index
+            focusManager.clearFocus()
+        }
+    }
 
     // 后台把今年的收入数据缓存到本地，打开收入页时可秒开
     LaunchedEffect(Unit) {
@@ -158,33 +163,32 @@ private fun HomeRoot() {
                 .fillMaxWidth()
                 .statusBarsPadding()
         ) {
-            AnimatedContent(
-                targetState = tab,
-                transitionSpec = {
-                    val forward = targetState > initialState
-                    val enter = slideInHorizontally(
-                        animationSpec = tween(300, easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)),
-                        initialOffsetX = { if (forward) it / 6 else -it / 6 }
-                    ) + fadeIn(tween(240))
-                    val exit = slideOutHorizontally(
-                        animationSpec = tween(230, easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)),
-                        targetOffsetX = { if (forward) -it / 9 else it / 9 }
-                    ) + fadeOut(tween(170))
-                    (enter togetherWith exit).using(SizeTransform(clip = false))
-                },
-                modifier = Modifier.fillMaxSize(),
-                label = "homeTabs"
-            ) { currentTab ->
-                when (currentTab) {
-                    0 -> HomeScreen(activity, onOpenAccount = { tab = 4 })
-                    1 -> NotesScreen(activity)
-                    2 -> RestockScreen()
-                    3 -> IncomeTab(activity)
-                    else -> AccountScreen(activity)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clipToBounds()
+            ) {
+                // 已打开过的页签保持组合，切回来时保留状态和后台任务，不重新加载
+                for (page in visitedPages) {
+                    key(page) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .offset(x = if (page == tab) 0.dp else 10000.dp)
+                        ) {
+                            when (page) {
+                                0 -> HomeScreen(activity, onOpenAccount = { selectTab(4) })
+                                1 -> NotesScreen(activity)
+                                2 -> RestockScreen(isActive = tab == 2)
+                                3 -> IncomeTab(activity)
+                                else -> AccountScreen(activity)
+                            }
+                        }
+                    }
                 }
             }
         }
-        HomeBottomBar(tab) { tab = it }
+        HomeBottomBar(tab) { selectTab(it) }
     }
 }
 
@@ -212,8 +216,8 @@ private fun HomeBottomBar(selected: Int, onSelect: (Int) -> Unit) {
         val horizontalPadding = 14.dp
         val tabWidth = (maxWidth - horizontalPadding * 2) / items.size
         val bubbleCenter = horizontalPadding + tabWidth * (position + 0.5f)
-        val notchPx = 36.dp
-        val notchCenterY = (-2).dp
+        val bubbleRadius = 19.dp
+        val bubbleCenterY = 45.dp
 
         Canvas(
             modifier = Modifier
@@ -232,28 +236,19 @@ private fun HomeBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                 topLeft = Offset(0f, 24.dp.toPx()),
                 size = Size(size.width, size.height - 24.dp.toPx())
             )
-            // 选中 Tab 上方为气泡挖出凹槽
-            drawCircle(
-                color = WarmPage,
-                radius = notchPx.toPx(),
-                center = Offset(
-                    (horizontalPadding + tabWidth * (position + 0.5f)).toPx(),
-                    notchCenterY.toPx()
-                )
-            )
         }
 
         Box(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .offset(x = bubbleCenter - 26.dp, y = (-28).dp)
-                .size(52.dp)
+                .offset(x = bubbleCenter - bubbleRadius, y = bubbleCenterY - bubbleRadius)
+                .size(bubbleRadius * 2)
                 .shadow(
-                    elevation = 16.dp,
+                    elevation = 12.dp,
                     shape = CircleShape,
                     clip = false,
-                    ambientColor = Color(0xFF5B48FF).copy(alpha = 0.45f),
-                    spotColor = Color(0xFF5B48FF).copy(alpha = 0.55f)
+                    ambientColor = Color(0xFF5B48FF).copy(alpha = 0.4f),
+                    spotColor = Color(0xFF5B48FF).copy(alpha = 0.5f)
                 )
                 .clip(CircleShape)
                 .background(
@@ -278,12 +273,12 @@ private fun HomeBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                     label = "tabIconTint$index"
                 )
                 val labelColor by animateColorAsState(
-                    targetValue = if (selectedTab) Color(0xFF3D8BFF) else WarmInk3,
+                    targetValue = if (selectedTab) Color.White else WarmInk3,
                     animationSpec = tween(200),
                     label = "tabLabelColor$index"
                 )
                 val labelSize by animateFloatAsState(
-                    targetValue = if (selectedTab) 11.5f else 10f,
+                    targetValue = if (selectedTab) 11f else 10f,
                     animationSpec = spring(dampingRatio = 0.7f, stiffness = 520f),
                     label = "tabLabelSize$index"
                 )
@@ -299,18 +294,23 @@ private fun HomeBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                         tint = iconTint,
                         modifier = Modifier
                             .align(Alignment.TopCenter)
-                            .padding(top = 18.dp)
-                            .size(24.dp)
+                            .padding(top = 4.dp)
+                            .size(22.dp)
                     )
-                    Text(
-                        text = label,
-                        fontSize = labelSize.sp,
-                        fontWeight = if (selectedTab) FontWeight.Bold else FontWeight.Medium,
-                        color = labelColor,
+                    Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .padding(bottom = 8.dp)
-                    )
+                            .height(22.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = label,
+                            fontSize = labelSize.sp,
+                            fontWeight = if (selectedTab) FontWeight.Bold else FontWeight.Medium,
+                            color = labelColor
+                        )
+                    }
                 }
             }
         }
