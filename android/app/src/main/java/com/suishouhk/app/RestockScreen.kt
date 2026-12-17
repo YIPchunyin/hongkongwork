@@ -351,6 +351,13 @@ private fun RestockDetail(
     var showTitleEdit by remember { mutableStateOf(false) }
     var showAddItem by remember { mutableStateOf(false) }
     var itemToDelete by remember { mutableStateOf<RestockItem?>(null) }
+    var itemToEdit by remember { mutableStateOf<RestockItem?>(null) }
+    var grouped by remember { mutableStateOf(false) }
+
+    val done = list.items.count { it.status == RESTOCK_DONE }
+    val crossed = list.items.count { it.status == RESTOCK_CROSSED }
+    val pending = list.items.size - done - crossed
+    val total = list.items.size
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -367,25 +374,102 @@ private fun RestockDetail(
                 )
             }
             Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        list.title,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = WarmInk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .clickable { showTitleEdit = true },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Filled.Edit,
+                            contentDescription = "修改清单标题",
+                            tint = WarmInk3,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
                 Text(
-                    list.title,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = WarmInk,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    "${list.items.size} 项 · 点物品名可修改",
+                    "$total 项",
                     fontSize = 10.sp,
                     color = WarmInk3
                 )
             }
-            IconButton(onClick = { showTitleEdit = true }) {
-                Icon(
-                    Icons.Filled.Edit,
-                    contentDescription = "修改清单标题",
-                    tint = WarmInk2
+            Spacer(Modifier.width(4.dp))
+            Column(horizontalAlignment = Alignment.End) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        "已备 $done",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = RestockDoneDark
+                    )
+                    Text(
+                        " / $total",
+                        fontSize = 10.sp,
+                        color = WarmInk3
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                Box(Modifier.width(92.dp)) {
+                    RestockProgressBar(done = done, crossed = crossed, pending = pending)
+                }
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    when {
+                        total == 0 -> "暂无物品"
+                        done == total -> "全部备好 🎉"
+                        else -> "待 $pending · 叉 $crossed"
+                    },
+                    fontSize = 9.sp,
+                    color = WarmInk3
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp)
+                .padding(bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "点行打勾 · ✕ 打叉 · ✎ 改字",
+                fontSize = 10.sp,
+                color = WarmInk3,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(99.dp))
+                    .pressClickable { grouped = !grouped }
+                    .background(if (grouped) WarmInk else WarmSurface)
+                    .border(
+                        1.dp,
+                        if (grouped) WarmInk else WarmLine,
+                        RoundedCornerShape(99.dp)
+                    )
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    if (grouped) "取消分区" else "一键分区",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (grouped) Color.White else WarmInk2
                 )
             }
         }
@@ -395,45 +479,62 @@ private fun RestockDetail(
             contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 30.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            item(key = "progress") {
-                RestockProgressCard(list)
-            }
-            items(list.items, key = { it.id }) { item ->
-                RestockItemRow(
-                    item = item,
-                    onToggleCheck = {
-                        val newStatus =
-                            if (item.status == RESTOCK_DONE) RESTOCK_PENDING else RESTOCK_DONE
-                        onUpdate(
-                            list.copy(
-                                items = list.items.map {
-                                    if (it.id == item.id) it.copy(status = newStatus) else it
-                                }
-                            )
+            if (grouped) {
+                val doneItems = list.items.filter { it.status == RESTOCK_DONE }
+                val pendingItems = list.items.filter { it.status == RESTOCK_PENDING }
+                val crossedItems = list.items.filter { it.status == RESTOCK_CROSSED }
+                if (doneItems.isNotEmpty()) {
+                    item(key = "group_done") {
+                        RestockGroupHeader("已备", doneItems.size, RestockDone)
+                    }
+                    items(doneItems, key = { it.id }) { item ->
+                        RestockDetailItem(
+                            list = list,
+                            item = item,
+                            onUpdate = onUpdate,
+                            onEdit = { itemToEdit = it },
+                            onDelete = { itemToDelete = it }
                         )
-                    },
-                    onToggleCross = {
-                        val newStatus =
-                            if (item.status == RESTOCK_CROSSED) RESTOCK_PENDING else RESTOCK_CROSSED
-                        onUpdate(
-                            list.copy(
-                                items = list.items.map {
-                                    if (it.id == item.id) it.copy(status = newStatus) else it
-                                }
-                            )
+                    }
+                }
+                if (pendingItems.isNotEmpty()) {
+                    item(key = "group_pending") {
+                        RestockGroupHeader("待备", pendingItems.size, RestockPending)
+                    }
+                    items(pendingItems, key = { it.id }) { item ->
+                        RestockDetailItem(
+                            list = list,
+                            item = item,
+                            onUpdate = onUpdate,
+                            onEdit = { itemToEdit = it },
+                            onDelete = { itemToDelete = it }
                         )
-                    },
-                    onRename = { name ->
-                        onUpdate(
-                            list.copy(
-                                items = list.items.map {
-                                    if (it.id == item.id) it.copy(name = name) else it
-                                }
-                            )
+                    }
+                }
+                if (crossedItems.isNotEmpty()) {
+                    item(key = "group_crossed") {
+                        RestockGroupHeader("打叉", crossedItems.size, RestockCross)
+                    }
+                    items(crossedItems, key = { it.id }) { item ->
+                        RestockDetailItem(
+                            list = list,
+                            item = item,
+                            onUpdate = onUpdate,
+                            onEdit = { itemToEdit = it },
+                            onDelete = { itemToDelete = it }
                         )
-                    },
-                    onDelete = { itemToDelete = item }
-                )
+                    }
+                }
+            } else {
+                items(list.items, key = { it.id }) { item ->
+                    RestockDetailItem(
+                        list = list,
+                        item = item,
+                        onUpdate = onUpdate,
+                        onEdit = { itemToEdit = it },
+                        onDelete = { itemToDelete = it }
+                    )
+                }
             }
             item(key = "add") {
                 Spacer(Modifier.height(2.dp))
@@ -494,6 +595,26 @@ private fun RestockDetail(
         )
     }
 
+    itemToEdit?.let { editing ->
+        RestockTextEditDialog(
+            title = "修改物品名称",
+            label = "物品名称",
+            initial = editing.name,
+            confirmLabel = "保存",
+            onDismiss = { itemToEdit = null },
+            onConfirm = { value ->
+                onUpdate(
+                    list.copy(
+                        items = list.items.map {
+                            if (it.id == editing.id) it.copy(name = value) else it
+                        }
+                    )
+                )
+                itemToEdit = null
+            }
+        )
+    }
+
     itemToDelete?.let { item ->
         AlertDialog(
             onDismissRequest = { itemToDelete = null },
@@ -515,60 +636,69 @@ private fun RestockDetail(
 }
 
 @Composable
-private fun RestockProgressCard(list: RestockList) {
-    val done = list.items.count { it.status == RESTOCK_DONE }
-    val crossed = list.items.count { it.status == RESTOCK_CROSSED }
-    val pending = list.items.size - done - crossed
-    val total = list.items.size
+private fun RestockDetailItem(
+    list: RestockList,
+    item: RestockItem,
+    onUpdate: (RestockList) -> Unit,
+    onEdit: (RestockItem) -> Unit,
+    onDelete: (RestockItem) -> Unit
+) {
+    RestockItemRow(
+        item = item,
+        onToggleCheck = {
+            val newStatus =
+                if (item.status == RESTOCK_DONE) RESTOCK_PENDING else RESTOCK_DONE
+            onUpdate(
+                list.copy(
+                    items = list.items.map {
+                        if (it.id == item.id) it.copy(status = newStatus) else it
+                    }
+                )
+            )
+        },
+        onToggleCross = {
+            val newStatus =
+                if (item.status == RESTOCK_CROSSED) RESTOCK_PENDING else RESTOCK_CROSSED
+            onUpdate(
+                list.copy(
+                    items = list.items.map {
+                        if (it.id == item.id) it.copy(status = newStatus) else it
+                    }
+                )
+            )
+        },
+        onEdit = { onEdit(item) },
+        onDelete = { onDelete(item) }
+    )
+}
 
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = WarmSurface,
-        border = BorderStroke(1.dp, WarmLine),
-        modifier = Modifier.fillMaxWidth()
+@Composable
+private fun RestockGroupHeader(label: String, count: Int, color: Color) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(Modifier.padding(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        "备货进度",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = WarmInk
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        when {
-                            total == 0 -> "点下方添加物品"
-                            done == total -> "全部备好了 🎉"
-                            done + crossed == total -> "全部处理完，已备 $done 项"
-                            else -> "左框打勾 · 右侧 ✕ 打叉 · 再点取消"
-                        },
-                        fontSize = 10.sp,
-                        color = WarmInk3
-                    )
-                }
-                Text(
-                    "$done",
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Black,
-                    color = RestockDoneDark
-                )
-                Text(
-                    " / $total",
-                    fontSize = 11.sp,
-                    color = WarmInk3
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            RestockProgressBar(done = done, crossed = crossed, pending = pending)
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                RestockCountLabel("已备", done, RestockDone)
-                RestockCountLabel("待备", pending, RestockPending)
-                RestockCountLabel("打叉", crossed, RestockCross)
-            }
-        }
+        Box(
+            modifier = Modifier
+                .size(7.dp)
+                .clip(CircleShape)
+                .background(color)
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            label,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            color = color
+        )
+        Spacer(Modifier.width(5.dp))
+        Text(
+            "$count",
+            fontSize = 11.sp,
+            color = WarmInk3
+        )
     }
 }
 
@@ -577,7 +707,7 @@ private fun RestockItemRow(
     item: RestockItem,
     onToggleCheck: () -> Unit,
     onToggleCross: () -> Unit,
-    onRename: (String) -> Unit,
+    onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
     val done = item.status == RESTOCK_DONE
@@ -600,6 +730,7 @@ private fun RestockItemRow(
             .clip(shape)
             .background(background)
             .border(1.dp, borderColor, shape)
+            .clickable(onClick = onToggleCheck)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -622,8 +753,7 @@ private fun RestockItemRow(
                         else -> Color(0xFFCBD5E1)
                     },
                     shape = RoundedCornerShape(8.dp)
-                )
-                .clickable(onClick = onToggleCheck),
+                ),
             contentAlignment = Alignment.Center
         ) {
             if (done || crossed) {
@@ -636,22 +766,19 @@ private fun RestockItemRow(
             }
         }
         Spacer(Modifier.width(10.dp))
-        BasicTextField(
-            value = item.name,
-            onValueChange = onRename,
-            modifier = Modifier.weight(1f),
-            textStyle = TextStyle(
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-                color = when {
-                    done -> Color(0xFF065F46)
-                    crossed -> Color(0xFF9CA3AF)
-                    else -> WarmInk
-                },
-                textDecoration = if (crossed) TextDecoration.LineThrough else null
-            ),
-            cursorBrush = SolidColor(BrandEmeraldDark),
-            maxLines = 4
+        Text(
+            text = item.name,
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            color = when {
+                done -> Color(0xFF065F46)
+                crossed -> Color(0xFF9CA3AF)
+                else -> WarmInk
+            },
+            textDecoration = if (crossed) TextDecoration.LineThrough else null,
+            maxLines = 4,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
         )
         Spacer(Modifier.width(6.dp))
         Box(
@@ -667,6 +794,20 @@ private fun RestockItemRow(
                 contentDescription = if (crossed) "取消打叉" else "打叉",
                 tint = if (crossed) RestockCross else Color(0xFFC4BEC8),
                 modifier = Modifier.size(17.dp)
+            )
+        }
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onEdit),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Filled.Edit,
+                contentDescription = "修改物品名称",
+                tint = Color(0xFFC4BEC8),
+                modifier = Modifier.size(16.dp)
             )
         }
         Box(

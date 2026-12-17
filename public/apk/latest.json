@@ -1,7 +1,7 @@
 {
-  "versionCode": 20,
-  "versionName": "1.5.14",
-  "notes": "新增补货清单：粘贴文本自动拆成物品，支持勾选/取消、打叉、物品改名、批量进度、标题编辑与添加/删除物品；本地持久化多个清单，底部新增补货入口",
+  "versionCode": 21,
+  "versionName": "1.5.15",
+  "notes": "补货清单交互调整：整行点击切换勾选/取消；文字改名改为独立铅笔按钮弹窗；备货进度条合并到顶部标题右侧并固定显示；新增一键分区/取消分区，按已备、待备、打叉分组",
   "url": "https://hongkongwork.duckdns.org/apk/suishouhk.apk",
-  "publishedAt": "2026-12-17T09:16:10"
+  "publishedAt": "2026-12-17T10:15:09"
 }
