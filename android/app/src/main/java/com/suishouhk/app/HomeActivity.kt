@@ -19,7 +19,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -95,7 +94,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -274,25 +272,20 @@ private fun HomeBottomBar(selected: Int, onSelect: (Int) -> Unit) {
         ) {
             items.forEachIndexed { index, (icon, label, tabIndex) ->
                 val selectedTab = selected == tabIndex
-                val iconOffset by animateDpAsState(
-                    targetValue = if (selectedTab) (-32).dp else 0.dp,
-                    animationSpec = spring(dampingRatio = 0.62f, stiffness = 500f),
-                    label = "tabIconOffset$index"
-                )
-                val iconScale by animateFloatAsState(
-                    targetValue = if (selectedTab) 1.12f else 1f,
-                    animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
-                    label = "tabIconScale$index"
-                )
                 val iconTint by animateColorAsState(
-                    targetValue = if (selectedTab) Color.White else WarmInk3,
+                    targetValue = if (selectedTab) Color(0xFF3D8BFF) else WarmInk3,
                     animationSpec = tween(200),
                     label = "tabIconTint$index"
                 )
                 val labelColor by animateColorAsState(
-                    targetValue = if (selectedTab) WarmInk else WarmInk3,
+                    targetValue = if (selectedTab) Color(0xFF3D8BFF) else WarmInk3,
                     animationSpec = tween(200),
                     label = "tabLabelColor$index"
+                )
+                val labelSize by animateFloatAsState(
+                    targetValue = if (selectedTab) 11.5f else 10f,
+                    animationSpec = spring(dampingRatio = 0.7f, stiffness = 520f),
+                    label = "tabLabelSize$index"
                 )
                 Box(
                     modifier = Modifier
@@ -308,15 +301,10 @@ private fun HomeBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                             .align(Alignment.TopCenter)
                             .padding(top = 18.dp)
                             .size(24.dp)
-                            .offset(y = iconOffset)
-                            .graphicsLayer {
-                                scaleX = iconScale
-                                scaleY = iconScale
-                            }
                     )
                     Text(
                         text = label,
-                        fontSize = 10.sp,
+                        fontSize = labelSize.sp,
                         fontWeight = if (selectedTab) FontWeight.Bold else FontWeight.Medium,
                         color = labelColor,
                         modifier = Modifier
