@@ -572,7 +572,7 @@ private fun HomeScreen(activity: ComponentActivity, onOpenAccount: () -> Unit) {
         )
     }
     if (showBus) {
-        BusDialog(
+        BusDetailPage(
             favorites = busFavorites,
             onFavoritesChange = { list ->
                 busFavorites = list
@@ -910,7 +910,10 @@ private fun MtrCard(data: MtrUi?, loading: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun BusCard(favorites: List<BusFavorite>, onClick: () -> Unit) {
-    HomeCardContainer(onClick = onClick) {
+    HomeCardContainer(
+        onClick = onClick,
+        backgroundBrush = Brush.linearGradient(listOf(Color(0xFFF0F8FF), Color.White))
+    ) {
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 FeatureTile(Icons.Filled.DirectionsBus, Color(0xFFE0F2FE), Color(0xFF0284C7))

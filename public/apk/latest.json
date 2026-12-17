@@ -1,7 +1,7 @@
 {
-  "versionCode": 25,
-  "versionName": "1.5.19",
-  "notes": "底部导航换成 uxui #039 滑动胶囊样式：选中项蓝色胶囊滑动，圆球和顶部凹槽取消；保留页签后台状态",
+  "versionCode": 26,
+  "versionName": "1.5.20",
+  "notes": "首页巴士卡片改为完整全屏页面：搜索九巴路线、收藏站点实时到站、路线全部站点时间线、收藏/取消、刷新与返回；不再使用半屏弹窗",
   "url": "https://hongkongwork.duckdns.org/apk/suishouhk.apk",
-  "publishedAt": "2026-12-17T17:36:06"
+  "publishedAt": "2026-12-17T17:51:45"
 }
