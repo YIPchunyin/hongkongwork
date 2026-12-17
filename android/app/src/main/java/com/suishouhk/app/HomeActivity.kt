@@ -68,6 +68,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material.icons.filled.WbCloudy
 import androidx.compose.material3.CircularProgressIndicator
@@ -135,11 +136,6 @@ private fun HomeRoot() {
     val activity = LocalContext.current as ComponentActivity
     var tab by rememberSaveable { mutableStateOf(0) }
 
-    // 杂费入口先隐藏；如果恢复到了旧状态就回到首页
-    LaunchedEffect(Unit) {
-        if (tab == 2) tab = 0
-    }
-
     // 后台把今年的收入数据缓存到本地，打开收入页时可秒开
     LaunchedEffect(Unit) {
         val ctx = activity.applicationContext
@@ -184,7 +180,7 @@ private fun HomeRoot() {
                 when (currentTab) {
                     0 -> HomeScreen(activity, onOpenAccount = { tab = 4 })
                     1 -> NotesScreen(activity)
-                    2 -> PlaceholderScreen("💸", "杂费")
+                    2 -> RestockScreen()
                     3 -> IncomeTab(activity)
                     else -> AccountScreen(activity)
                 }
@@ -199,6 +195,7 @@ private fun HomeBottomBar(selected: Int, onSelect: (Int) -> Unit) {
     val items = listOf(
         Triple(Icons.Filled.Home, "首页", 0),
         Triple(Icons.Filled.Description, "记事本", 1),
+        Triple(Icons.Filled.ShoppingCart, "补货", 2),
         Triple(Icons.Filled.AccountBalanceWallet, "收入", 3),
         Triple(Icons.Filled.Person, "我的", 4)
     )
