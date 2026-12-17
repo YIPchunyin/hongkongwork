@@ -558,8 +558,9 @@ private fun HomeScreen(activity: ComponentActivity, onOpenAccount: () -> Unit) {
         )
     }
     if (showExchange) {
-        ExchangeDetailDialog(
+        ExchangeDetailPage(
             current = exchange,
+            onRefresh = { refreshKey++ },
             onDismiss = { showExchange = false }
         )
     }
@@ -792,7 +793,10 @@ private fun WeatherCard(data: WeatherUi?, loading: Boolean, onClick: () -> Unit)
 
 @Composable
 private fun ExchangeCard(data: ExchangeUi?, loading: Boolean, onClick: () -> Unit) {
-    HomeCardContainer(onClick = onClick) {
+    HomeCardContainer(
+        onClick = onClick,
+        backgroundBrush = Brush.linearGradient(listOf(Color(0xFFF0FDF4), Color.White))
+    ) {
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 FeatureTile(Icons.Filled.CurrencyExchange, Color(0xFFDFF7EE), Color(0xFF119C72))

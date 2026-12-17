@@ -1,7 +1,7 @@
 {
-  "versionCode": 27,
-  "versionName": "1.5.21",
-  "notes": "修复巴士搜索输入路线闪退：过滤特别班次并按路线+方向去重，避免结果列表 key 重复；修正去程/回程标签",
+  "versionCode": 28,
+  "versionName": "1.5.22",
+  "notes": "港币汇率改全屏页面；接入 MPAndroidChart，走势图支持缩放/拖动/点按数据标记、5日均线、均价线和区间振幅；新增高低日期统计、近期记录表与快捷换算器；首页汇率卡片浅绿渐变",
   "url": "https://hongkongwork.duckdns.org/apk/suishouhk.apk",
-  "publishedAt": "2026-12-17T18:07:15"
+  "publishedAt": "2026-12-17T18:20:01"
 }
