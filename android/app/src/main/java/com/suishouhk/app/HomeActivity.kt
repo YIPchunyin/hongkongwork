@@ -216,8 +216,8 @@ private fun HomeBottomBar(selected: Int, onSelect: (Int) -> Unit) {
         val horizontalPadding = 14.dp
         val tabWidth = (maxWidth - horizontalPadding * 2) / items.size
         val bubbleCenter = horizontalPadding + tabWidth * (position + 0.5f)
-        val bubbleRadius = 19.dp
-        val bubbleCenterY = 45.dp
+        val notchPx = 36.dp
+        val notchCenterY = (-2).dp
 
         Canvas(
             modifier = Modifier
@@ -236,19 +236,28 @@ private fun HomeBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                 topLeft = Offset(0f, 24.dp.toPx()),
                 size = Size(size.width, size.height - 24.dp.toPx())
             )
+            // 选中 Tab 上方为气泡挖出凹槽
+            drawCircle(
+                color = WarmPage,
+                radius = notchPx.toPx(),
+                center = Offset(
+                    (horizontalPadding + tabWidth * (position + 0.5f)).toPx(),
+                    notchCenterY.toPx()
+                )
+            )
         }
 
         Box(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .offset(x = bubbleCenter - bubbleRadius, y = bubbleCenterY - bubbleRadius)
-                .size(bubbleRadius * 2)
+                .offset(x = bubbleCenter - 26.dp, y = (-28).dp)
+                .size(52.dp)
                 .shadow(
-                    elevation = 12.dp,
+                    elevation = 16.dp,
                     shape = CircleShape,
                     clip = false,
-                    ambientColor = Color(0xFF5B48FF).copy(alpha = 0.4f),
-                    spotColor = Color(0xFF5B48FF).copy(alpha = 0.5f)
+                    ambientColor = Color(0xFF5B48FF).copy(alpha = 0.45f),
+                    spotColor = Color(0xFF5B48FF).copy(alpha = 0.55f)
                 )
                 .clip(CircleShape)
                 .background(
@@ -273,12 +282,12 @@ private fun HomeBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                     label = "tabIconTint$index"
                 )
                 val labelColor by animateColorAsState(
-                    targetValue = if (selectedTab) Color.White else WarmInk3,
+                    targetValue = if (selectedTab) Color(0xFF3D8BFF) else WarmInk3,
                     animationSpec = tween(200),
                     label = "tabLabelColor$index"
                 )
                 val labelSize by animateFloatAsState(
-                    targetValue = if (selectedTab) 11f else 10f,
+                    targetValue = if (selectedTab) 11.5f else 10f,
                     animationSpec = spring(dampingRatio = 0.7f, stiffness = 520f),
                     label = "tabLabelSize$index"
                 )
@@ -294,23 +303,18 @@ private fun HomeBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                         tint = iconTint,
                         modifier = Modifier
                             .align(Alignment.TopCenter)
-                            .padding(top = 4.dp)
-                            .size(22.dp)
+                            .padding(top = 18.dp)
+                            .size(24.dp)
                     )
-                    Box(
+                    Text(
+                        text = label,
+                        fontSize = labelSize.sp,
+                        fontWeight = if (selectedTab) FontWeight.Bold else FontWeight.Medium,
+                        color = labelColor,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .padding(bottom = 8.dp)
-                            .height(22.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = label,
-                            fontSize = labelSize.sp,
-                            fontWeight = if (selectedTab) FontWeight.Bold else FontWeight.Medium,
-                            color = labelColor
-                        )
-                    }
+                    )
                 }
             }
         }

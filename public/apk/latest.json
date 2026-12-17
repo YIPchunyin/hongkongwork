@@ -1,7 +1,7 @@
 {
-  "versionCode": 23,
-  "versionName": "1.5.17",
-  "notes": "底栏圆球移到文字行，选中文字居中在圆球内，图标不再上浮；页签切换保持后台状态不重置不重新加载（补货/记事本/收入/首页等），未访问页签仍按需加载",
+  "versionCode": 24,
+  "versionName": "1.5.18",
+  "notes": "底栏动画恢复上一版：顶部圆球滚动、图标位置不变、选中图标和文字变蓝、文字稍微放大；保留页签后台状态",
   "url": "https://hongkongwork.duckdns.org/apk/suishouhk.apk",
-  "publishedAt": "2026-12-17T11:02:36"
+  "publishedAt": "2026-12-17T12:03:51"
 }
