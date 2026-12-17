@@ -1,4 +1,4 @@
-// Lucian UX/UI Prompt #041 (notched bottom tab bar) and #420 (feature tiles) · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#041 · https://lucianlabs.dev/uxui-prompt/#420
+// Lucian UX/UI Prompt #039 (sliding pill tabs), #041 (notched bottom tab bar) and #420 (feature tiles) · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#039 · https://lucianlabs.dev/uxui-prompt/#041 · https://lucianlabs.dev/uxui-prompt/#420
 // Bottom navigation and home feature tiles adapted for Jetpack Compose.
 
 package com.suishouhk.app
@@ -213,11 +213,11 @@ private fun HomeBottomBar(selected: Int, onSelect: (Int) -> Unit) {
             .fillMaxWidth()
             .height(64.dp + bottomInset)
     ) {
-        val horizontalPadding = 14.dp
+        val horizontalPadding = 10.dp
         val tabWidth = (maxWidth - horizontalPadding * 2) / items.size
-        val bubbleCenter = horizontalPadding + tabWidth * (position + 0.5f)
-        val notchPx = 36.dp
-        val notchCenterY = (-2).dp
+        val pillWidth = tabWidth - 8.dp
+        val pillCenter = horizontalPadding + tabWidth * (position + 0.5f)
+        val pillShape = RoundedCornerShape(18.dp)
 
         Canvas(
             modifier = Modifier
@@ -236,30 +236,23 @@ private fun HomeBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                 topLeft = Offset(0f, 24.dp.toPx()),
                 size = Size(size.width, size.height - 24.dp.toPx())
             )
-            // 选中 Tab 上方为气泡挖出凹槽
-            drawCircle(
-                color = WarmPage,
-                radius = notchPx.toPx(),
-                center = Offset(
-                    (horizontalPadding + tabWidth * (position + 0.5f)).toPx(),
-                    notchCenterY.toPx()
-                )
-            )
         }
 
+        // #039 滑动胶囊：选中项的蓝色胶囊在标签之间滑动
         Box(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .offset(x = bubbleCenter - 26.dp, y = (-28).dp)
-                .size(52.dp)
+                .offset(x = pillCenter - pillWidth / 2, y = 8.dp)
+                .width(pillWidth)
+                .height(48.dp)
                 .shadow(
-                    elevation = 16.dp,
-                    shape = CircleShape,
+                    elevation = 10.dp,
+                    shape = pillShape,
                     clip = false,
-                    ambientColor = Color(0xFF5B48FF).copy(alpha = 0.45f),
-                    spotColor = Color(0xFF5B48FF).copy(alpha = 0.55f)
+                    ambientColor = Color(0xFF5B48FF).copy(alpha = 0.35f),
+                    spotColor = Color(0xFF5B48FF).copy(alpha = 0.45f)
                 )
-                .clip(CircleShape)
+                .clip(pillShape)
                 .background(
                     Brush.linearGradient(
                         listOf(Color(0xFF7B61FF), Color(0xFF3D8BFF), Color(0xFF1FB89A))
@@ -272,22 +265,17 @@ private fun HomeBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                 .fillMaxWidth()
                 .height(64.dp)
                 .padding(horizontal = horizontalPadding),
-            verticalAlignment = Alignment.Top
+            verticalAlignment = Alignment.CenterVertically
         ) {
             items.forEachIndexed { index, (icon, label, tabIndex) ->
                 val selectedTab = selected == tabIndex
-                val iconTint by animateColorAsState(
-                    targetValue = if (selectedTab) Color(0xFF3D8BFF) else WarmInk3,
+                val contentColor by animateColorAsState(
+                    targetValue = if (selectedTab) Color.White else WarmInk3,
                     animationSpec = tween(200),
-                    label = "tabIconTint$index"
-                )
-                val labelColor by animateColorAsState(
-                    targetValue = if (selectedTab) Color(0xFF3D8BFF) else WarmInk3,
-                    animationSpec = tween(200),
-                    label = "tabLabelColor$index"
+                    label = "tabContentColor$index"
                 )
                 val labelSize by animateFloatAsState(
-                    targetValue = if (selectedTab) 11.5f else 10f,
+                    targetValue = if (selectedTab) 11f else 10f,
                     animationSpec = spring(dampingRatio = 0.7f, stiffness = 520f),
                     label = "tabLabelSize$index"
                 )
@@ -295,26 +283,33 @@ private fun HomeBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clickable { if (selected != tabIndex) onSelect(tabIndex) }
+                        .clickable { if (selected != tabIndex) onSelect(tabIndex) },
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = label,
-                        tint = iconTint,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = 18.dp)
-                            .size(24.dp)
-                    )
-                    Text(
-                        text = label,
-                        fontSize = labelSize.sp,
-                        fontWeight = if (selectedTab) FontWeight.Bold else FontWeight.Medium,
-                        color = labelColor,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 8.dp)
-                    )
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = label,
+                            tint = contentColor,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Box(
+                            modifier = Modifier.height(16.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = labelSize.sp,
+                                fontWeight = if (selectedTab) FontWeight.Bold else FontWeight.Medium,
+                                color = contentColor,
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
             }
         }

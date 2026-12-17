@@ -1,7 +1,7 @@
 {
-  "versionCode": 24,
-  "versionName": "1.5.18",
-  "notes": "底栏动画恢复上一版：顶部圆球滚动、图标位置不变、选中图标和文字变蓝、文字稍微放大；保留页签后台状态",
+  "versionCode": 25,
+  "versionName": "1.5.19",
+  "notes": "底部导航换成 uxui #039 滑动胶囊样式：选中项蓝色胶囊滑动，圆球和顶部凹槽取消；保留页签后台状态",
   "url": "https://hongkongwork.duckdns.org/apk/suishouhk.apk",
-  "publishedAt": "2026-12-17T12:03:51"
+  "publishedAt": "2026-12-17T17:36:06"
 }
