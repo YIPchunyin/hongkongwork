@@ -535,7 +535,7 @@ private fun BusSearchResultRow(route: BusRoute, onClick: () -> Unit) {
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    if (route.bound == "1") "去程" else "回程",
+                    busBoundLabel(route.bound),
                     fontSize = 10.sp,
                     color = WarmInk3
                 )
@@ -922,4 +922,10 @@ private fun BusStopCard(
 
 private fun busEtaLabel(eta: BusEta): String {
     return if (eta.eta.isEmpty()) eta.remark.ifEmpty { "—" } else busEtaText(eta.eta)
+}
+
+private fun busBoundLabel(bound: String): String = when (bound.uppercase()) {
+    "O", "1" -> "去程"
+    "I", "2" -> "回程"
+    else -> "双向"
 }

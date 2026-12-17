@@ -469,11 +469,18 @@ suspend fun searchBusRoutes(context: Context, query: String): List<BusRoute> =
             if (!json.optBoolean("success")) return@withContext emptyList()
             val arr = json.optJSONArray("data") ?: return@withContext emptyList()
             val list = mutableListOf<BusRoute>()
+            val seen = HashSet<String>()
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
+                // 路线详情接口只查询常规班次（service_type=1）；过滤特别班次并去重，避免列表 key 重复
+                val serviceType = o.optString("service_type", "1")
+                if (serviceType.isNotEmpty() && serviceType != "1") continue
+                val route = o.optString("route", "")
+                val bound = o.optString("bound", "")
+                if (route.isEmpty() || !seen.add(route + "|" + bound)) continue
                 val dest = o.optString("dest_tc", o.optString("dest_en", ""))
                 val orig = o.optString("orig_tc", o.optString("orig_en", ""))
-                list.add(BusRoute(o.optString("route", ""), o.optString("bound", ""), orig, dest))
+                list.add(BusRoute(route, bound, orig, dest))
             }
             list
         } catch (_: Exception) {
