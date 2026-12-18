@@ -1,7 +1,7 @@
 {
-  "versionCode": 31,
-  "versionName": "1.5.25",
-  "notes": "地铁功能换 ScreenBench Waylight Mist UI：雾蓝渐变背景、磨砂玻璃卡片、圆形玻璃返回/刷新按钮、线路卡与实时班次重排，首页地铁卡片同步雾蓝风格",
+  "versionCode": 30,
+  "versionName": "1.5.24",
+  "notes": "每月休息天数卡片删除单工/双工解释文字（新版和旧版都删除），保留单工 vs 双工卡片里的说明；修复旧版表格内容重叠",
   "url": "https://hongkongwork.duckdns.org/apk/suishouhk.apk",
-  "publishedAt": "2026-12-18T13:05:30"
+  "publishedAt": "2026-12-18T10:17:06"
 }

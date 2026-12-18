@@ -684,7 +684,6 @@ private fun HomeCardContainer(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     backgroundBrush: Brush? = null,
-    borderColor: Color = WarmLine,
     content: @Composable BoxScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(22.dp)
@@ -703,7 +702,7 @@ private fun HomeCardContainer(
     val background = if (backgroundBrush != null) base.background(backgroundBrush) else base.background(WarmSurface)
     Box(
         modifier = background
-            .border(1.dp, borderColor, shape)
+            .border(1.dp, WarmLine, shape)
             .padding(14.dp),
         content = content
     )
@@ -844,41 +843,25 @@ private fun ExchangeCard(data: ExchangeUi?, loading: Boolean, onClick: () -> Uni
 private fun MtrCard(data: MtrUi?, loading: Boolean, onClick: () -> Unit) {
     HomeCardContainer(
         onClick = onClick,
-        backgroundBrush = Brush.linearGradient(
-            listOf(Color(0xFFF7FAFE), WaylightAccentSoft)
-        ),
-        borderColor = Color(0xE6FFFFFF)
+        backgroundBrush = Brush.linearGradient(listOf(Color(0xFFFFF9F0), Color.White))
     ) {
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FeatureTile(
-                    Icons.Filled.DirectionsSubway,
-                    WaylightAccentSoft,
-                    WaylightAccent
-                )
+                FeatureTile(Icons.Filled.DirectionsSubway, Color(0xFFFFF1DE), Color(0xFFD6731E))
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(
-                        "地铁",
-                        fontSize = 11.sp,
-                        color = WaylightMuted,
-                        fontWeight = FontWeight.Medium
-                    )
+                    Text("地铁", fontSize = 11.sp, color = WarmInk3, fontWeight = FontWeight.Medium)
                     Text(
                         data?.station ?: "最近车站",
                         fontSize = 17.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = WaylightInk,
+                        fontWeight = FontWeight.Bold,
+                        color = WarmInk,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
                 if (data?.distance?.isNotEmpty() == true) {
-                    Text(
-                        data.distance,
-                        fontSize = 10.sp,
-                        color = WaylightAccent
-                    )
+                    Text(data.distance, fontSize = 10.sp, color = WarmInk3)
                 }
             }
             Spacer(Modifier.height(5.dp))
@@ -886,7 +869,7 @@ private fun MtrCard(data: MtrUi?, loading: Boolean, onClick: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     data.stationLineCodes.take(3).forEach { code ->
                         Surface(
-                            shape = RoundedCornerShape(7.dp),
+                            shape = RoundedCornerShape(6.dp),
                             color = mtrLineColorOf(code)
                         ) {
                             Text(
@@ -903,7 +886,7 @@ private fun MtrCard(data: MtrUi?, loading: Boolean, onClick: () -> Unit) {
                 Text(
                     data?.lines ?: loadingText(loading),
                     fontSize = 10.sp,
-                    color = WaylightInk2,
+                    color = WarmInk2,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -912,7 +895,7 @@ private fun MtrCard(data: MtrUi?, loading: Boolean, onClick: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     data?.next ?: "下一班 --",
-                    color = WaylightInk2,
+                    color = WarmInk2,
                     fontSize = 11.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -921,7 +904,7 @@ private fun MtrCard(data: MtrUi?, loading: Boolean, onClick: () -> Unit) {
                 Icon(
                     Icons.Filled.ChevronRight,
                     contentDescription = null,
-                    tint = WaylightAccent,
+                    tint = WarmInk3,
                     modifier = Modifier.size(15.dp)
                 )
             }
