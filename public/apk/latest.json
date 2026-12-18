@@ -1,7 +1,7 @@
 {
-  "versionCode": 30,
-  "versionName": "1.5.24",
-  "notes": "每月休息天数卡片删除单工/双工解释文字（新版和旧版都删除），保留单工 vs 双工卡片里的说明；修复旧版表格内容重叠",
+  "versionCode": 32,
+  "versionName": "1.5.26",
+  "notes": "还原地铁 UI 到上一版；保留之前所有功能",
   "url": "https://hongkongwork.duckdns.org/apk/suishouhk.apk",
-  "publishedAt": "2026-12-18T10:17:06"
+  "publishedAt": "2026-12-18T13:12:09"
 }
