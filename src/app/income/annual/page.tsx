@@ -569,7 +569,39 @@ function AnnualReportContent() {
         </div>
 
         {/* Monthly Rest Days Detail */}
-        <MonthlyRestCard year={year} stats={stats} months={sortedMonths} />
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-5">
+          <div className="flex items-center justify-between mb-3 flex-wrap gap-1">
+            <h3 className="text-sm font-bold text-gray-700">🌙 每月休息天数</h3>
+            <span className="text-[10px] text-gray-400">
+              全年 单工 <b className="text-emerald-600">{stats.singleDays}</b> 天 · 双工 <b className="text-violet-600">{stats.doubleDays}</b> 天
+            </span>
+          </div>
+          <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
+            {sortedMonths.map((m) => {
+              const rest = stats.monthlyRestDays[m] || 0;
+              const total = new Date(year, parseInt(m.substring(5)), 0).getDate();
+              const pct = total > 0 ? (rest / total * 100) : 0;
+              const single = stats.monthlySingleDays[m] || 0;
+              const double = stats.monthlyDoubleDays[m] || 0;
+              return (
+                <div key={m} className="text-center p-2 sm:p-3 rounded-xl bg-gradient-to-b from-gray-50 to-white border border-gray-100">
+                  <p className="text-xs font-bold text-gray-700">{parseInt(m.substring(5))}月</p>
+                  <p className="text-lg font-extrabold text-amber-600 mt-0.5">{rest}</p>
+                  <p className="text-[10px] text-gray-400">/{total}天</p>
+                  <div className="w-full h-1.5 bg-gray-100 rounded-full mt-1 overflow-hidden">
+                    <div className="h-full rounded-full bg-amber-400" style={{ width: pct.toFixed(0) + '%' }} />
+                  </div>
+                  <p className="text-[9px] text-amber-500 mt-0.5">{pct.toFixed(0)}%</p>
+                  <div className="flex items-center justify-center gap-1 mt-1.5 pt-1.5 border-t border-gray-100">
+                    <span className="text-[9px] font-medium px-1 py-0.5 rounded bg-emerald-50 text-emerald-600">单{single}</span>
+                    <span className="text-[9px] font-medium px-1 py-0.5 rounded bg-violet-50 text-violet-600">双{double}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <p className="text-[10px] text-gray-400 mt-2">单工 = 当天只上 1 个班次；双工 = 当天上 2 个或以上班次</p>
+        </div>
 
         {/* Work Rhythm */}
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-5">
@@ -823,197 +855,6 @@ function AnnualReportContent() {
           <p className="text-gray-400 mt-3">加载年度数据...</p>
         </div>
       ) : renderReport()}
-    </div>
-  );
-}
-
-
-function MonthlyRestCard({
-  year,
-  stats,
-  months,
-}: {
-  year: number;
-  stats: AnnualStats;
-  months: string[];
-}) {
-  const [style, setStyle] = useState<'new' | 'old'>('new');
-  const currentMonth = new Date().getFullYear() === year ? new Date().getMonth() + 1 : 1;
-  const [selectedMonth, setSelectedMonth] = useState(currentMonth);
-
-  const restValues = months.map((m) => stats.monthlyRestDays[m] || 0);
-  const maxRest = Math.max(...restValues, 1);
-  const avgRest = stats.restDays / 12;
-  const restRate = stats.totalDays > 0
-    ? stats.restDays / stats.totalDays * 100
-    : (1 - stats.workRate / 100) * 100;
-
-  const selectedKey = months.find((m) => parseInt(m.substring(5)) === selectedMonth) || months[0];
-  const selectedMonthNumber = selectedKey ? parseInt(selectedKey.substring(5)) : selectedMonth;
-  const selectedRest = selectedKey ? (stats.monthlyRestDays[selectedKey] || 0) : 0;
-  const selectedTotal = selectedKey
-    ? new Date(year, parseInt(selectedKey.substring(5)), 0).getDate()
-    : 30;
-  const selectedSingle = selectedKey ? (stats.monthlySingleDays[selectedKey] || 0) : 0;
-  const selectedDouble = selectedKey ? (stats.monthlyDoubleDays[selectedKey] || 0) : 0;
-  const selectedPct = selectedTotal > 0 ? selectedRest / selectedTotal * 100 : 0;
-
-  return (
-    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-5">
-      <div className="flex items-center justify-between gap-2 mb-3">
-        <h3 className="text-sm font-bold text-gray-700">🌙 每月休息天数</h3>
-        <div className="flex items-center rounded-full bg-slate-100 p-0.5" role="group" aria-label="休息天数样式">
-          {([['new', '新版'], ['old', '旧版']] as const).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setStyle(key)}
-              aria-pressed={style === key}
-              className={
-                'rounded-full px-3 py-1 text-[10px] font-bold transition-all ' +
-                (style === key ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-400 hover:text-slate-600')
-              }
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {style === 'old' ? (
-        <>
-          <div className="flex justify-end mb-2">
-            <span className="text-[10px] text-gray-400">
-              全年 单工 <b className="text-emerald-600">{stats.singleDays}</b> 天 · 双工 <b className="text-violet-600">{stats.doubleDays}</b> 天
-            </span>
-          </div>
-          <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
-            {months.map((m) => {
-              const rest = stats.monthlyRestDays[m] || 0;
-              const total = new Date(year, parseInt(m.substring(5)), 0).getDate();
-              const pct = total > 0 ? (rest / total * 100) : 0;
-              const single = stats.monthlySingleDays[m] || 0;
-              const double = stats.monthlyDoubleDays[m] || 0;
-              return (
-                <div key={m} className="text-center p-2 sm:p-3 rounded-xl bg-gradient-to-b from-gray-50 to-white border border-gray-100">
-                  <p className="text-xs font-bold text-gray-700">{parseInt(m.substring(5))}月</p>
-                  <p className="text-lg font-extrabold text-amber-600 mt-0.5">{rest}</p>
-                  <p className="text-[10px] text-gray-400">/{total}天</p>
-                  <div className="w-full h-1.5 bg-gray-100 rounded-full mt-1 overflow-hidden">
-                    <div className="h-full rounded-full bg-amber-400" style={{ width: pct.toFixed(0) + '%' }} />
-                  </div>
-                  <p className="text-[9px] text-amber-500 mt-0.5">{pct.toFixed(0)}%</p>
-                  <div className="flex items-center justify-center gap-1 mt-1.5 pt-1.5 border-t border-gray-100">
-                    <span className="text-[9px] font-medium px-1 py-0.5 rounded bg-emerald-50 text-emerald-600">单{single}</span>
-                    <span className="text-[9px] font-medium px-1 py-0.5 rounded bg-violet-50 text-violet-600">双{double}</span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          <p className="text-[10px] text-gray-400 mt-2">单工 = 当天只上 1 个班次；双工 = 当天上 2 个或以上班次</p>
-        </>
-      ) : (
-        <>
-          <div className="grid grid-cols-3 gap-2">
-            <div className="rounded-2xl bg-amber-50 px-3 py-2">
-              <p className="text-[9px] text-amber-600/80">全年休息</p>
-              <p className="mt-0.5 text-xl font-extrabold text-amber-600">{stats.restDays}<span className="ml-0.5 text-[9px] font-medium">天</span></p>
-            </div>
-            <div className="rounded-2xl bg-rose-50 px-3 py-2">
-              <p className="text-[9px] text-rose-500/80">休息率</p>
-              <p className="mt-0.5 text-xl font-extrabold text-rose-600">{restRate.toFixed(0)}<span className="ml-0.5 text-[9px] font-medium">%</span></p>
-            </div>
-            <div className="rounded-2xl bg-indigo-50 px-3 py-2">
-              <p className="text-[9px] text-indigo-500/80">月均</p>
-              <p className="mt-0.5 text-xl font-extrabold text-indigo-600">{avgRest.toFixed(1)}<span className="ml-0.5 text-[9px] font-medium">天</span></p>
-            </div>
-          </div>
-
-          <div className="mt-4">
-            <div className="relative h-40 flex items-end gap-1 px-1">
-              {months.map((m) => {
-                const month = parseInt(m.substring(5));
-                const rest = stats.monthlyRestDays[m] || 0;
-                const selected = month === selectedMonthNumber;
-                const barHeight = rest > 0 ? Math.max(3, (rest / maxRest) * 112) : 3;
-                return (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setSelectedMonth(month)}
-                    title={`${month}月：休息 ${rest} 天`}
-                    aria-label={`${month}月，休息 ${rest} 天`}
-                    className={
-                      'relative flex h-full flex-1 flex-col items-center justify-end rounded-lg pb-0 transition-colors ' +
-                      (selected ? 'bg-amber-50' : 'hover:bg-amber-50/50')
-                    }
-                  >
-                    <span className={'mb-1 text-[9px] leading-none ' + (selected ? 'font-bold text-amber-600' : 'text-slate-400')}>
-                      {rest}
-                    </span>
-                    <div
-                      className={'w-2.5 sm:w-3 rounded-t-md transition-colors ' + (rest <= 0 ? 'bg-slate-200' : selected ? 'bg-amber-500' : 'bg-amber-300/80')}
-                      style={{ height: `${barHeight}px` }}
-                    />
-                  </button>
-                );
-              })}
-              <div
-                className="pointer-events-none absolute left-0 right-0 border-t border-dashed border-indigo-400/60"
-                style={{ bottom: `${Math.min(112, (avgRest / maxRest) * 112)}px` }}
-              />
-            </div>
-            <div className="flex gap-1 px-1 mt-1">
-              {months.map((m) => {
-                const month = parseInt(m.substring(5));
-                const selected = month === selectedMonthNumber;
-                return (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setSelectedMonth(month)}
-                    className={'flex-1 text-center text-[9px] ' + (selected ? 'font-bold text-amber-600' : 'text-slate-400')}
-                  >
-                    {month}月
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="mt-3 flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-3">
-            <div className="min-w-0 flex-1">
-              <div className="flex items-baseline gap-1.5">
-                <span className="text-sm font-bold text-slate-700">{selectedMonthNumber}月</span>
-                <span className="text-xl font-extrabold text-amber-600">{selectedRest}</span>
-                <span className="text-[10px] text-slate-400">天 / {selectedTotal} 天</span>
-              </div>
-              <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                <span className="text-[10px] text-slate-500">休息率 {selectedPct.toFixed(0)}%</span>
-                <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-600">单{selectedSingle}</span>
-                <span className="rounded-md bg-violet-50 px-1.5 py-0.5 text-[9px] font-semibold text-violet-600">双{selectedDouble}</span>
-              </div>
-            </div>
-            <div
-              className="relative h-12 w-12 shrink-0 rounded-full"
-              style={{ background: `conic-gradient(#f59e0b ${selectedPct * 3.6}deg, #fde68a 0deg)` }}
-            >
-              <div className="absolute inset-1 flex items-center justify-center rounded-full bg-amber-50 text-[10px] font-bold text-amber-600">
-                {selectedPct.toFixed(0)}%
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-3 flex items-center justify-between gap-2">
-            <p className="text-[10px] text-slate-400">
-              全年 单工 <b className="text-emerald-600">{stats.singleDays}</b> 天 · 双工 <b className="text-violet-600">{stats.doubleDays}</b> 天
-            </p>
-            <p className="text-[9px] text-slate-400">虚线：月均 {avgRest.toFixed(1)} 天</p>
-          </div>
-          <p className="text-[10px] text-gray-400 mt-1">单工 = 当天只上 1 个班次；双工 = 当天上 2 个或以上班次</p>
-        </>
-      )}
     </div>
   );
 }
