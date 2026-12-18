@@ -1831,12 +1831,6 @@ private fun NewMonthlyRestStyle(
             fontSize = 9.sp,
             color = Color(0xFF94A3B8)
         )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            "单工 = 当天只上 1 个班次；双工 = 当天上 2 个或以上班次",
-            fontSize = 9.sp,
-            color = Color(0xFF94A3B8)
-        )
     }
 }
 
@@ -2051,49 +2045,45 @@ private fun RestMiniChip(text: String, background: Color, color: Color) {
 
 @Composable
 private fun OldMonthlyRestStyle(year: Int, annual: AnnualSummary) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.End,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text("全年 单工 ", fontSize = 9.sp, color = Color(0xFF94A3B8))
-        Text(
-            "${annual.singleDays}",
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color(0xFF059669)
-        )
-        Text(" 天 · 双工 ", fontSize = 9.sp, color = Color(0xFF94A3B8))
-        Text(
-            "${annual.doubleDays}",
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color(0xFF7C3AED)
-        )
-        Text(" 天", fontSize = 9.sp, color = Color(0xFF94A3B8))
-    }
-    Spacer(Modifier.height(8.dp))
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (row in 0 until 3) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (col in 0 until 4) {
-                    val month = row * 4 + col + 1
-                    MonthRestCell(
-                        year = year,
-                        month = month,
-                        rest = annual.monthlyRestDays[month - 1].toInt(),
-                        single = annual.monthlySingleDays[month - 1],
-                        double = annual.monthlyDoubleDays[month - 1],
-                        modifier = Modifier.weight(1f)
-                    )
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("全年 单工 ", fontSize = 9.sp, color = Color(0xFF94A3B8))
+            Text(
+                "${annual.singleDays}",
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF059669)
+            )
+            Text(" 天 · 双工 ", fontSize = 9.sp, color = Color(0xFF94A3B8))
+            Text(
+                "${annual.doubleDays}",
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF7C3AED)
+            )
+            Text(" 天", fontSize = 9.sp, color = Color(0xFF94A3B8))
+        }
+        Spacer(Modifier.height(8.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (row in 0 until 3) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (col in 0 until 4) {
+                        val month = row * 4 + col + 1
+                        MonthRestCell(
+                            year = year,
+                            month = month,
+                            rest = annual.monthlyRestDays[month - 1].toInt(),
+                            single = annual.monthlySingleDays[month - 1],
+                            double = annual.monthlyDoubleDays[month - 1],
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
         }
     }
-    Spacer(Modifier.height(8.dp))
-    Text(
-        "单工 = 当天只上 1 个班次；双工 = 当天上 2 个或以上班次",
-        fontSize = 9.sp,
-        color = Color(0xFF94A3B8)
-    )
 }
