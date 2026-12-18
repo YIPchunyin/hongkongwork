@@ -1635,7 +1635,8 @@ private val RestMaxBarHeight = 104.dp
 
 @Composable
 private fun MonthlyRestCard(year: Int, annual: AnnualSummary) {
-    var style by rememberSaveable(year) { mutableStateOf(0) }
+    // 默认先显示每月休息天数表（旧版），右上角可切到新版图表
+    var style by rememberSaveable(year) { mutableStateOf(1) }
     val defaultMonth = if (year == LocalDate.now().year) LocalDate.now().monthValue else 1
     var selectedMonth by rememberSaveable(year) { mutableStateOf(defaultMonth) }
 

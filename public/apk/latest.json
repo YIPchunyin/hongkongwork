@@ -1,7 +1,7 @@
 {
-  "versionCode": 28,
-  "versionName": "1.5.22",
-  "notes": "港币汇率改全屏页面；接入 MPAndroidChart，走势图支持缩放/拖动/点按数据标记、5日均线、均价线和区间振幅；新增高低日期统计、近期记录表与快捷换算器；首页汇率卡片浅绿渐变",
+  "versionCode": 29,
+  "versionName": "1.5.23",
+  "notes": "APP 年度报告默认显示每月休息天数表（旧版网格），右上角仍可切换新版图表；网页版保持原样",
   "url": "https://hongkongwork.duckdns.org/apk/suishouhk.apk",
-  "publishedAt": "2026-12-17T18:20:01"
+  "publishedAt": "2026-12-18T10:12:32"
 }
