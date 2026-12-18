@@ -227,6 +227,10 @@ internal fun IncomeScreen(activity: ComponentActivity) {
                 onToggle = {
                     yearMode = !yearMode
                     selectedDay = null
+                    if (yearMode) {
+                        loading = true
+                        failed = false
+                    }
                 }
             )
             if (loading) {
@@ -269,12 +273,7 @@ internal fun IncomeScreen(activity: ComponentActivity) {
                 }
             }
             if (yearMode) {
-                Spacer(Modifier.height(8.dp))
-                when {
-                    loading && items.isEmpty() && !failed -> IncomeLoadingBlock()
-                    failed -> IncomeLoadError { refreshKey++ }
-                    else -> IncomeAnnualSection(items, stats, year)
-                }
+                // 年度报告以全屏年度报告弹层展示
             } else {
                 Spacer(Modifier.height(8.dp))
                 StatsGrid(
@@ -319,6 +318,38 @@ internal fun IncomeScreen(activity: ComponentActivity) {
         ) {
             Icon(Icons.Filled.Add, contentDescription = "新增收入")
         }
+    }
+
+    if (yearMode) {
+        IncomeAnnualBiliReport(
+            year = year,
+            items = items,
+            stats = stats,
+            loading = loading,
+            failed = failed,
+            onClose = { yearMode = false },
+            onPrevYear = {
+                if (!loading) {
+                    loading = true
+                    failed = false
+                    year -= 1
+                    selectedDay = null
+                }
+            },
+            onNextYear = {
+                if (!loading) {
+                    loading = true
+                    failed = false
+                    year += 1
+                    selectedDay = null
+                }
+            },
+            onRetry = {
+                loading = true
+                failed = false
+                refreshKey++
+            }
+        )
     }
 
     if (sheetOpen) {

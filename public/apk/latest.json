@@ -1,7 +1,7 @@
 {
-  "versionCode": 32,
-  "versionName": "1.5.26",
-  "notes": "还原地铁 UI 到上一版；保留之前所有功能",
+  "versionCode": 33,
+  "versionName": "1.5.27",
+  "notes": "收入年度报告改为哔哩哔哩年度报告风格：全屏深紫渐变、霓虹章节、年度关键词、时间账单、月度收入柱状图、休息日图鉴、单工双工、年度高光、收入地图、行业公司；底部可查看完整数据明细",
   "url": "https://hongkongwork.duckdns.org/apk/suishouhk.apk",
-  "publishedAt": "2026-12-18T13:12:09"
+  "publishedAt": "2026-12-18T13:28:05"
 }

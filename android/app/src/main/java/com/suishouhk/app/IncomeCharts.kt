@@ -923,7 +923,7 @@ private fun CumulativeCard(items: List<IncomeItem>, year: Int, month: Int) {
 }
 
 
-private data class AnnualSummary(
+internal data class AnnualSummary(
     val totalDays: Int,
     val workDays: Int,
     val restDays: Int,
@@ -961,7 +961,7 @@ private data class AnnualSummary(
 private fun annualMonthDay(d: LocalDate): String =
     String.format(Locale.US, "%02d-%02d", d.monthValue, d.dayOfMonth)
 
-private fun computeAnnual(items: List<IncomeItem>, year: Int): AnnualSummary {
+internal fun computeAnnual(items: List<IncomeItem>, year: Int): AnnualSummary {
     val today = LocalDate.now()
     val yearStart = LocalDate.of(year, 1, 1)
     val yearEnd = if (year == today.year) today else LocalDate.of(year, 12, 31)
