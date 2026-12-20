@@ -25,7 +25,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -411,7 +412,8 @@ internal fun NotesScreen(activity: ComponentActivity) {
             onDismissRequest = { showEditor = false },
             sheetState = sheetState,
             containerColor = WarmSurface,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            contentWindowInsets = { WindowInsets(0.dp) }
         ) {
             NoteEditorSheetContent(
                 note = editingNote,
@@ -1091,14 +1093,16 @@ private fun NoteEditorSheetContent(
             formError = null
             scope.launch {
                 var error: String? = null
+                val added = mutableListOf<NoteImage>()
                 for (uri in uris) {
                     val result = uploadNoteImage(context, uri)
                     if (result.image != null) {
-                        images = images + result.image
+                        added += result.image
                     } else {
                         error = result.error
                     }
                 }
+                if (added.isNotEmpty()) images = images + added
                 uploading = false
                 if (error != null) formError = error
             }
@@ -1129,7 +1133,7 @@ private fun NoteEditorSheetContent(
         modifier = Modifier
             .fillMaxWidth()
             .fillMaxHeight(0.93f)
-            .imePadding()
+            .navigationBarsPadding()
     ) {
         Row(
             modifier = Modifier

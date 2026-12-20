@@ -1,7 +1,7 @@
 {
-  "versionCode": 33,
-  "versionName": "1.5.27",
-  "notes": "收入年度报告改为哔哩哔哩年度报告风格：全屏深紫渐变、霓虹章节、年度关键词、时间账单、月度收入柱状图、休息日图鉴、单工双工、年度高光、收入地图、行业公司；底部可查看完整数据明细",
+  "versionCode": 34,
+  "versionName": "1.5.28",
+  "notes": "修复记事本上传图片后底部编辑弹层抖动：移除与 Material3 重复的 IME/窗口 inset、关闭 ModalBottomSheet 默认 safeDrawing 叠加，图片上传改为批量更新减少反复重排",
   "url": "https://hongkongwork.duckdns.org/apk/suishouhk.apk",
-  "publishedAt": "2026-12-18T13:28:05"
+  "publishedAt": "2026-12-20T23:51:04"
 }
