@@ -1,7 +1,7 @@
 {
-  "versionCode": 34,
-  "versionName": "1.5.28",
-  "notes": "修复记事本上传图片后底部编辑弹层抖动：移除与 Material3 重复的 IME/窗口 inset、关闭 ModalBottomSheet 默认 safeDrawing 叠加，图片上传改为批量更新减少反复重排",
+  "versionCode": 35,
+  "versionName": "1.5.29",
+  "notes": "底部导航栏点击时去掉整格灰色水波纹，保留胶囊滑动选中反馈",
   "url": "https://hongkongwork.duckdns.org/apk/suishouhk.apk",
-  "publishedAt": "2026-12-20T23:51:04"
+  "publishedAt": "2026-12-21T00:00:47"
 }
