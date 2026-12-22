@@ -1,7 +1,7 @@
 {
-  "versionCode": 39,
-  "versionName": "1.5.33",
-  "notes": "地铁到站支持手动选择车站：车站搜索/线路筛选、保存所选车站、附近车站自动回退；手动车站直接读取港铁官方实时到站接口",
+  "versionCode": 40,
+  "versionName": "1.5.34",
+  "notes": "重排地铁到站页布局：压缩瓷砖站名卡为两栏、线路徽章并入右侧，更新信息移到顶行；线路图入口收进实时到站标题栏；线路卡片和班次行全面收紧留白",
   "url": "https://hongkongwork.duckdns.org/apk/suishouhk.apk",
-  "publishedAt": "2026-12-22T16:55:47"
+  "publishedAt": "2026-12-22T17:07:09"
 }

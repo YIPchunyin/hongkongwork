@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,7 +30,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Refresh
@@ -227,8 +227,50 @@ private fun MtrContent(
             onChooseStation = onChooseStation
         )
         Spacer(Modifier.height(12.dp))
-        MtrMapEntry { showMap = true }
-        Spacer(Modifier.height(16.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "实时到站",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = WarmInk,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                "${data.lineInfos.size} 条线路",
+                fontSize = 10.sp,
+                color = WarmInk3
+            )
+            Spacer(Modifier.width(8.dp))
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(99.dp))
+                    .background(WarmSurface)
+                    .border(1.dp, WarmLine, RoundedCornerShape(99.dp))
+                    .pressClickable { showMap = true }
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Filled.Map,
+                    contentDescription = null,
+                    tint = WarmInk2,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    "线路图",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = WarmInk2
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
         if (data.lineInfos.isEmpty()) {
             Surface(
                 shape = RoundedCornerShape(22.dp),
@@ -237,7 +279,7 @@ private fun MtrContent(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(24.dp),
+                    modifier = Modifier.padding(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text("暂无到站信息", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = WarmInk)
@@ -246,27 +288,7 @@ private fun MtrContent(
                 }
             }
         } else {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 2.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    "实时到站",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = WarmInk,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    "${data.lineInfos.size} 条线路",
-                    fontSize = 10.sp,
-                    color = WarmInk3
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 data.lineInfos.forEach { line ->
                     MtrLineCard(line, liveAlpha)
                 }
@@ -275,7 +297,7 @@ private fun MtrContent(
 
         Spacer(Modifier.height(14.dp))
         Text(
-            "数据来源：港铁实时到站 · 每 30 秒自动更新",
+            "数据来源：港铁实时到站 · 更新 ${data.updateTime.ifEmpty { "--" }} · 每 30 秒自动更新",
             fontSize = 10.sp,
             color = WarmInk3
         )
@@ -319,7 +341,7 @@ private fun MtrHero(
         Canvas(Modifier.matchParentSize()) {
             drawMtrTileWall(style.wall, onColor)
         }
-        Column(Modifier.padding(20.dp)) {
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(
                     modifier = Modifier
@@ -350,84 +372,86 @@ private fun MtrHero(
                         modifier = Modifier.size(14.dp)
                     )
                 }
-                Spacer(Modifier.weight(1f))
                 if (data.distance.isNotEmpty()) {
+                    Spacer(Modifier.width(6.dp))
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(99.dp))
                             .background(onColor.copy(alpha = 0.16f))
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Text(
                             data.distance,
                             color = onColor,
-                            fontSize = 12.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
                 }
-            }
-            Spacer(Modifier.height(12.dp))
-            Text(
-                data.station,
-                color = onColor,
-                fontSize = 34.sp,
-                fontWeight = FontWeight.Black
-            )
-            if (data.stationEn.isNotEmpty()) {
-                Text(
-                    data.stationEn,
-                    color = onColor.copy(alpha = 0.74f),
-                    fontSize = 12.sp
-                )
-            }
-            if (data.stationLineCodes.isNotEmpty()) {
-                Spacer(Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(99.dp))
-                        .background(onColor.copy(alpha = 0.12f))
-                        .padding(horizontal = 5.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    data.stationLineCodes.take(5).forEach { code ->
-                        MtrLineBadge(code)
-                    }
+                Spacer(Modifier.weight(1f))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(onColor.copy(alpha = liveAlpha))
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        "更新 ${data.updateTime.ifEmpty { "--" }}",
+                        color = onColor.copy(alpha = 0.78f),
+                        fontSize = 9.sp
+                    )
                 }
             }
-            if (data.lines.isNotEmpty() && data.lines != "—") {
-                Spacer(Modifier.height(7.dp))
-                Text(
-                    data.lines,
-                    color = onColor.copy(alpha = 0.82f),
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Spacer(Modifier.height(14.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(onColor.copy(alpha = 0.12f))
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(7.dp)
-                        .clip(CircleShape)
-                        .background(onColor.copy(alpha = liveAlpha))
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    "每 30 秒自动刷新 · 更新 ${data.updateTime.ifEmpty { "--" }}",
-                    color = onColor.copy(alpha = 0.84f),
-                    fontSize = 10.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        data.station,
+                        color = onColor,
+                        fontSize = 32.sp,
+                        fontWeight = FontWeight.Black,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (data.stationEn.isNotEmpty()) {
+                        Text(
+                            data.stationEn,
+                            color = onColor.copy(alpha = 0.74f),
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+                if (data.stationLineCodes.isNotEmpty()) {
+                    Spacer(Modifier.width(10.dp))
+                    Column(
+                        modifier = Modifier.widthIn(max = 150.dp),
+                        horizontalAlignment = Alignment.End
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(99.dp))
+                                .background(onColor.copy(alpha = 0.12f))
+                                .padding(horizontal = 5.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            data.stationLineCodes.take(5).forEach { code ->
+                                MtrLineBadge(code)
+                            }
+                        }
+                        if (data.lines.isNotEmpty() && data.lines != "—") {
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                data.lines,
+                                color = onColor.copy(alpha = 0.82f),
+                                fontSize = 10.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -476,69 +500,6 @@ private fun DrawScope.drawMtrTileWall(wall: Color, onWall: Color) {
 }
 
 @Composable
-private fun MtrMapEntry(onClick: () -> Unit) {
-    val shape = RoundedCornerShape(22.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .pressClickable(onClick = onClick)
-            .background(WarmSurface)
-            .border(1.dp, WarmLine, shape)
-            .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(56.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(
-                    Brush.linearGradient(
-                        listOf(Color(0xFF0EA5E9), Color(0xFF14B8A6))
-                    )
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                Icons.Filled.Map,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(27.dp)
-            )
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                "显示全部线路图",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = WarmInk
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                "港铁全线高清大图 · 支持缩放拖动",
-                fontSize = 10.sp,
-                color = WarmInk3
-            )
-        }
-        Box(
-            modifier = Modifier
-                .size(30.dp)
-                .clip(CircleShape)
-                .background(WarmPage),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                Icons.Filled.ChevronRight,
-                contentDescription = null,
-                tint = WarmInk3,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-    }
-}
-
-@Composable
 private fun MtrLineCard(line: MtrLineUi, liveAlpha: Float) {
     val lineColor = mtrLineColorOf(line.code)
     val shape = RoundedCornerShape(24.dp)
@@ -553,20 +514,20 @@ private fun MtrLineCard(line: MtrLineUi, liveAlpha: Float) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(4.dp)
+                    .height(3.dp)
                     .background(
                         Brush.horizontalGradient(
                             listOf(lineColor, lineColor.copy(alpha = 0.25f))
                         )
                     )
             )
-            Column(Modifier.padding(14.dp)) {
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     MtrLineBadge(line.code)
                     Spacer(Modifier.width(8.dp))
                     Text(
                         line.name,
-                        fontSize = 15.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = WarmInk,
                         modifier = Modifier.weight(1f)
@@ -575,7 +536,7 @@ private fun MtrLineCard(line: MtrLineUi, liveAlpha: Float) {
                         modifier = Modifier
                             .clip(RoundedCornerShape(99.dp))
                             .background(BrandEmerald.copy(alpha = 0.10f))
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
@@ -593,7 +554,7 @@ private fun MtrLineCard(line: MtrLineUi, liveAlpha: Float) {
                         )
                     }
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -628,7 +589,7 @@ private fun MtrDirectionColumn(
             modifier = Modifier
                 .clip(RoundedCornerShape(99.dp))
                 .background(lineColor.copy(alpha = 0.10f))
-                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .padding(horizontal = 7.dp, vertical = 3.dp)
         ) {
             Text(
                 label,
@@ -637,7 +598,7 @@ private fun MtrDirectionColumn(
                 color = WarmInk2
             )
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(2.dp))
         if (trains.isEmpty()) {
             Text(
                 "暂无班次",
@@ -670,7 +631,7 @@ private fun MtrTrainRow(train: MtrTrain, lineColor: Color) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 7.dp),
+            .padding(vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -702,7 +663,7 @@ private fun MtrTrainRow(train: MtrTrain, lineColor: Color) {
                 .background(
                     if (upcoming) Color(0xFFFFF1D6) else lineColor.copy(alpha = 0.10f)
                 )
-                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .padding(horizontal = 7.dp, vertical = 3.dp)
         )
     }
 }
