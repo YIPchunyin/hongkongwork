@@ -459,7 +459,7 @@ private fun MtrHero(
     }
 }
 
-private fun DrawScope.drawMtrTileWall(wall: Color, onWall: Color) {
+internal fun DrawScope.drawMtrTileWall(wall: Color, onWall: Color) {
     val tile = 9.dp.toPx()
     val grout = 0.65.dp.toPx()
     val columns = (size.width / tile).toInt() + 1

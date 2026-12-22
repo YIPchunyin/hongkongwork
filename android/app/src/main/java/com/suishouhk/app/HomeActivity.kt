@@ -713,6 +713,7 @@ private fun HomeCardContainer(
     modifier: Modifier = Modifier,
     backgroundBrush: Brush? = null,
     borderColor: Color = WarmLine,
+    backgroundContent: @Composable BoxScope.() -> Unit = {},
     content: @Composable BoxScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(22.dp)
@@ -732,9 +733,15 @@ private fun HomeCardContainer(
     Box(
         modifier = background
             .border(1.dp, borderColor, shape)
-            .padding(14.dp),
-        content = content
-    )
+    ) {
+        backgroundContent()
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(14.dp),
+            content = content
+        )
+    }
 }
 
 @Composable
@@ -756,24 +763,15 @@ private fun FeatureTile(icon: ImageVector, background: Color, tint: Color) {
 }
 
 @Composable
-private fun MtrLogoBadge() {
-    Box(
+private fun MtrLogo() {
+    // 港铁官方标志直接放在瓦墙底色上
+    Image(
+        painter = painterResource(R.drawable.mtr_logo),
+        contentDescription = "港铁",
         modifier = Modifier
-            .size(42.dp)
-            .clip(RoundedCornerShape(13.dp))
-            .background(Color.White)
-            .border(1.dp, Color(0x14000000), RoundedCornerShape(13.dp)),
-        contentAlignment = Alignment.Center
-    ) {
-        // 港铁官方标志
-        Image(
-            painter = painterResource(R.drawable.mtr_logo),
-            contentDescription = "港铁",
-            modifier = Modifier
-                .width(30.dp)
-                .height(24.dp)
-        )
-    }
+            .width(36.dp)
+            .height(29.dp)
+    )
 }
 
 @Composable
@@ -903,11 +901,16 @@ private fun MtrCard(data: MtrUi?, loading: Boolean, onClick: () -> Unit) {
     HomeCardContainer(
         onClick = onClick,
         backgroundBrush = Brush.linearGradient(listOf(style.wall, style.wall)),
-        borderColor = onColor.copy(alpha = 0.14f)
+        borderColor = onColor.copy(alpha = 0.14f),
+        backgroundContent = {
+            Canvas(Modifier.matchParentSize()) {
+                drawMtrTileWall(style.wall, onColor)
+            }
+        }
     ) {
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                MtrLogoBadge()
+                MtrLogo()
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -933,24 +936,109 @@ private fun MtrCard(data: MtrUi?, loading: Boolean, onClick: () -> Unit) {
                     )
                 }
             }
-            Spacer(Modifier.weight(1f))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    data?.next ?: if (loading) "正在获取下一班…" else "下一班 --",
-                    color = onColor,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                Icon(
-                    Icons.Filled.ChevronRight,
-                    contentDescription = null,
-                    tint = onColor.copy(alpha = 0.8f),
-                    modifier = Modifier.size(17.dp)
-                )
+            val lineInfos = data?.lineInfos.orEmpty()
+            if (lineInfos.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Text(
+                        when {
+                            data == null && loading -> "加载中…"
+                            data == null -> "获取失败"
+                            else -> "暂无班次"
+                        },
+                        color = onColor.copy(alpha = 0.7f),
+                        fontSize = 12.sp
+                    )
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        lineInfos.forEach { line ->
+                            MtrHomeLineRow(line, onColor)
+                        }
+                    }
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun MtrHomeLineRow(line: MtrLineUi, onColor: Color) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        MtrLineBadge(line.code)
+        Spacer(Modifier.width(6.dp))
+        MtrHomeDirection(
+            up = true,
+            train = line.up.firstOrNull(),
+            onColor = onColor,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(Modifier.width(6.dp))
+        MtrHomeDirection(
+            up = false,
+            train = line.down.firstOrNull(),
+            onColor = onColor,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun MtrHomeDirection(
+    up: Boolean,
+    train: MtrTrain?,
+    onColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            if (up) "↑ 上行" else "↓ 下行",
+            color = onColor.copy(alpha = 0.66f),
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Spacer(Modifier.width(4.dp))
+        if (train == null) {
+            Text(
+                "—",
+                color = onColor.copy(alpha = 0.55f),
+                fontSize = 11.sp
+            )
+        } else {
+            Text(
+                mtrStationDisplayName(train.destCode, train.dest),
+                color = onColor,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(3.dp))
+            Text(
+                train.etaText,
+                color = onColor,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold
+            )
         }
     }
 }

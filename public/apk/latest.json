@@ -1,7 +1,7 @@
 {
-  "versionCode": 45,
-  "versionName": "1.5.39",
-  "notes": "首页地铁卡：使用港铁官方标志、背景取所选车站墙身主色、仅显示下一班车并改为通栏卡片",
+  "versionCode": 46,
+  "versionName": "1.5.40",
+  "notes": "首页地铁卡：港铁官方标志去掉白底，背景改为与详情页一致的细颗粒单色纸皮石墙；班次改为每条线上下行各显示下一班",
   "url": "https://hongkongwork.duckdns.org/apk/suishouhk.apk",
-  "publishedAt": "2026-12-22T18:22:38"
+  "publishedAt": "2026-12-22T18:28:52"
 }
