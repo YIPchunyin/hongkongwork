@@ -107,14 +107,14 @@ internal val mtrOfficialStationNames: Map<String, String> = mapOf(
 private val mtrOfficialStationCodeByName: Map<String, String> =
     mtrOfficialStationNames.entries.associate { (code, name) -> name to code }
 
-/** 港铁站台/站厅标志性的墙身瓷砖颜色（来自车站标色表）。 */
+/** 港铁站台/站厅标志性的墙身瓷砖颜色（主色来自车站标色，辅色来自各站色系）。 */
 private val mtrStationWallColors: Map<String, Color> = mapOf(
     "CEN" to Color(0xFFAA0000),
     "ADM" to Color(0xFF3A86D4),
     "TST" to Color(0xFFFFEF00),
     "JOR" to Color(0xFF69B72B),
     "YMT" to Color(0xFFCCCCCC),
-    "MOK" to Color(0xFFBE2700),
+    "MOK" to Color(0xFFFF2400),
     "PRE" to Color(0xFF8674A1),
     "SSP" to Color(0xFF016258),
     "CSW" to Color(0xFFB5A265),
@@ -132,7 +132,7 @@ private val mtrStationWallColors: Map<String, Color> = mapOf(
     "LOF" to Color(0xFF579E2F),
     "WTS" to Color(0xFFFFFF00),
     "DIH" to Color(0xFF000000),
-    "CHH" to Color(0xFF27408B),
+    "CHH" to Color(0xFF2B3951),
     "KOB" to Color(0xFFC80815),
     "NTK" to Color(0xFFA4BF8B),
     "KWT" to Color(0xFFFFFFFF),
@@ -197,9 +197,9 @@ private val mtrStationWallColors: Map<String, Color> = mapOf(
     "TKW" to Color(0xFFA9E2F3),
     "ETS" to Color(0xFFFFFF00),
     "AUS" to Color(0xFFB45529),
-    "TWW" to Color(0xFFA81C07),
+    "TWW" to Color(0xFF8B0000),
     "KSR" to Color(0xFFCC5500),
-    "YUL" to Color(0xFF40F5F5),
+    "YUL" to Color(0xFF00FFFF),
     "LOP" to Color(0xFFFFB3BF),
     "TIS" to Color(0xFFFC8A17),
     "SIH" to Color(0xFF7FFFD4),
@@ -324,16 +324,100 @@ private val mtrStationWallTextColors: Map<String, Color> = mapOf(
     "WEK" to Color(0xFF000000),
 )
 
+private val mtrStationWallAccents: Map<String, List<Color>> = mapOf(
+    "ADM" to listOf(Color(0xFF88BBE8), Color(0xFFFFFFFF), Color(0xFFFFFF00)),
+    "AUS" to listOf(Color(0xFFEEEEEE)),
+    "AWE" to listOf(Color(0xFF1A3569)),
+    "CAB" to listOf(Color(0xFFFFFFFF)),
+    "CEN" to listOf(Color(0xFFFFFFFF), Color(0xFF704214)),
+    "CHH" to listOf(Color(0xFF700000), Color(0xFFBC6020), Color(0xFFD8C860), Color(0xFF4C6C40), Color(0xFF4060A0), Color(0xFF444054)),
+    "CHW" to listOf(Color(0xFF5E6340)),
+    "CSW" to listOf(Color(0xFFFF8000)),
+    "DIH" to listOf(Color(0xFF98B8B3), Color(0xFF839D4C), Color(0xFFD3D3D3), Color(0xFFFFFFFF)),
+    "DIS" to listOf(Color(0xFFD4AF37)),
+    "ETS" to listOf(Color(0xFFFFFACD)),
+    "EXC" to listOf(Color(0xFFA9A9A9)),
+    "FOH" to listOf(Color(0xFF3C3D2F)),
+    "HAH" to listOf(Color(0xFF89CFF0)),
+    "HFC" to listOf(Color(0xFFC72919), Color(0xFF9E1F23)),
+    "HIK" to listOf(Color(0xFFA0522D), Color(0xFFFAEAAC)),
+    "HKU" to listOf(Color(0xFFC8D693)),
+    "HOK" to listOf(Color(0xFF8D8D85)),
+    "HOM" to listOf(Color(0xFFC0C0C0)),
+    "HUH" to listOf(Color(0xFF7F0020), Color(0xFFFFFFFF), Color(0xFFFF0000), Color(0xFFE6005C), Color(0xFFA9A9A9), Color(0xFF000000)),
+    "JOR" to listOf(Color(0xFF307D6B)),
+    "KET" to listOf(Color(0xFF6BB4B5)),
+    "KOB" to listOf(Color(0xFF171717), Color(0xFFFFFFFF)),
+    "KOT" to listOf(Color(0xFFFFA07A), Color(0xFFDCDCDC), Color(0xFFFFFF00), Color(0xFFFFFFFF)),
+    "KOW" to listOf(Color(0xFFFFFFFF), Color(0xFF808080)),
+    "KWF" to listOf(Color(0xFFFFFFFF)),
+    "KWH" to listOf(Color(0xFFFFBF00), Color(0xFF403221), Color(0xFFFFFFFF)),
+    "KWT" to listOf(Color(0xFF87CEFA), Color(0xFF171717)),
+    "LAK" to listOf(Color(0xFFCF1728), Color(0xFF951E30)),
+    "LAT" to listOf(Color(0xFF0036A0)),
+    "LCK" to listOf(Color(0xFFFFFFFF)),
+    "LET" to listOf(Color(0xFFFFFFFF)),
+    "LHP" to listOf(Color(0xFFCCCCFF)),
+    "LOF" to listOf(Color(0xFFED1C24)),
+    "LOP" to listOf(Color(0xFFFF8099), Color(0xFFEEEEEE)),
+    "LOW" to listOf(Color(0xFFFFFFFF)),
+    "MEF" to listOf(Color(0xFFFFFFFF)),
+    "MKK" to listOf(Color(0xFF23B785), Color(0xFFFFFFFF)),
+    "MOK" to listOf(Color(0xFFD3D3D3)),
+    "NAC" to listOf(Color(0xFF708B9E), Color(0xFFFFFFFF)),
+    "NOP" to listOf(Color(0xFFEE4326)),
+    "NTK" to listOf(Color(0xFFFFFFFF), Color(0xFF171717)),
+    "OCP" to listOf(Color(0xFF6492AB), Color(0xFF63BFD4), Color(0xFF087BA3)),
+    "POA" to listOf(Color(0xFFEE7600)),
+    "PRE" to listOf(Color(0xFF7F0020)),
+    "QUB" to listOf(Color(0xFF027A73)),
+    "SHT" to listOf(Color(0xFFCCB38C), Color(0xFFB8860B), Color(0xFFDA70D6)),
+    "SHW" to listOf(Color(0xFFD4AB74)),
+    "SIH" to listOf(Color(0xFF66CDAA), Color(0xFFEEEEEE)),
+    "SKM" to listOf(Color(0xFFFFFFFF)),
+    "SKW" to listOf(Color(0xFF0000CD)),
+    "SOH" to listOf(Color(0xFF899019)),
+    "SSP" to listOf(Color(0xFF007B69)),
+    "SUN" to listOf(Color(0xFFFFFFFF)),
+    "SUW" to listOf(Color(0xFF004C9E)),
+    "SWH" to listOf(Color(0xFFD89A00)),
+    "SYP" to listOf(Color(0xFF8E85AE)),
+    "TAK" to listOf(Color(0xFFFFFFFF)),
+    "TAP" to listOf(Color(0xFFFFFFFF)),
+    "TIH" to listOf(Color(0xFFF4490B)),
+    "TIK" to listOf(Color(0xFFC7C701), Color(0xFFE2C503)),
+    "TIS" to listOf(Color(0xFFEEEEEE)),
+    "TKO" to listOf(Color(0xFFCF0C1F), Color(0xFFB13B1A)),
+    "TKW" to listOf(Color(0xFFFFFFFF)),
+    "TST" to listOf(Color(0xFF000000)),
+    "TSW" to listOf(Color(0xFFFFFFFF)),
+    "TSY" to listOf(Color(0xFFFFFFFF), Color(0xFF808080)),
+    "TUM" to listOf(Color(0xFFFFFFFF)),
+    "TWH" to listOf(Color(0xFF508432)),
+    "TWW" to listOf(Color(0xFFEEEEEE)),
+    "UNI" to listOf(Color(0xFFA2D7DD)),
+    "WAC" to listOf(Color(0xFF97C75B), Color(0xFFFFFFFF)),
+    "WCH" to listOf(Color(0xFF95A751), Color(0xFFFFFFFF)),
+    "WHA" to listOf(Color(0xFF90B3E1), Color(0xFF558BCE), Color(0xFF95B5C3)),
+    "WKS" to listOf(Color(0xFFFFFFFF)),
+    "WTS" to listOf(Color(0xFF574021)),
+    "YAT" to listOf(Color(0xFFDEC000)),
+    "YMT" to listOf(Color(0xFFE60000)),
+    "YUL" to listOf(Color(0xFFEEEEEE)),
+)
+
 internal data class MtrStationWallStyle(
     val wall: Color,
-    val onWall: Color
+    val onWall: Color,
+    val palette: List<Color>
 )
 
 private val mtrStationWallStyles: Map<String, MtrStationWallStyle> =
     mtrStationWallColors.mapValues { (code, wall) ->
         MtrStationWallStyle(
             wall = wall,
-            onWall = mtrStationWallTextColors[code] ?: readableTextColor(wall)
+            onWall = mtrStationWallTextColors[code] ?: readableTextColor(wall),
+            palette = listOf(wall) + (mtrStationWallAccents[code] ?: emptyList())
         )
     }
 
@@ -358,7 +442,11 @@ internal fun mtrStationWallStyle(
     if (byName != null) return byName
     val byCode = mtrStationWallStyles[code.trim().uppercase()]
     if (byCode != null) return byCode
-    return MtrStationWallStyle(fallbackColor, readableTextColor(fallbackColor))
+    return MtrStationWallStyle(
+        wall = fallbackColor,
+        onWall = readableTextColor(fallbackColor),
+        palette = listOf(fallbackColor)
+    )
 }
 
 internal fun mtrStationDisplayName(code: String, fallback: String): String {

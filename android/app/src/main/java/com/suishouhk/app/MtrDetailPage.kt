@@ -339,7 +339,7 @@ private fun MtrHero(
             .border(1.dp, onColor.copy(alpha = 0.14f), shape)
     ) {
         Canvas(Modifier.matchParentSize()) {
-            drawMtrTileWall(style.wall, onColor)
+            drawMtrTileWall(style.palette, onColor)
         }
         Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -451,26 +451,37 @@ private fun MtrHero(
     }
 }
 
-private fun DrawScope.drawMtrTileWall(wall: Color, onWall: Color) {
+private fun DrawScope.drawMtrTileWall(palette: List<Color>, onWall: Color) {
+    val colors = palette.ifEmpty { listOf(onWall) }
     val tile = 15.dp.toPx()
     val grout = 1.1.dp.toPx()
     val columns = (size.width / tile).toInt() + 1
     val rows = (size.height / tile).toInt() + 1
+    val weights = mtrTileWeights(colors.size)
+    val cumulative = IntArray(weights.size)
+    var running = 0
+    for (i in weights.indices) {
+        running += weights[i]
+        cumulative[i] = running
+    }
 
-    drawRect(color = wall)
+    drawRect(color = colors.first())
     for (r in 0 until rows) {
         for (c in 0 until columns) {
-            val variant = (r * 17 + c * 31) % 7
-            val overlay = if ((r + c) % 2 == 0) {
-                Color.White.copy(alpha = 0.035f + variant * 0.011f)
-            } else {
-                Color.Black.copy(alpha = 0.025f + variant * 0.009f)
+            val pick = (r * 67 + c * 131 + 17) % 100
+            val colorIndex = cumulative.indexOfFirst { pick < it }.let {
+                if (it >= 0) it else colors.lastIndex
             }
-            drawRect(
-                color = overlay,
-                topLeft = Offset(c * tile + grout / 2f, r * tile + grout / 2f),
-                size = Size(tile - grout, tile - grout)
-            )
+            val variant = (r * 17 + c * 31) % 7
+            val shade = if ((r + c) % 2 == 0) {
+                Color.White.copy(alpha = 0.02f + variant * 0.007f)
+            } else {
+                Color.Black.copy(alpha = 0.015f + variant * 0.006f)
+            }
+            val topLeft = Offset(c * tile + grout / 2f, r * tile + grout / 2f)
+            val tileSize = Size(tile - grout, tile - grout)
+            drawRect(color = colors[colorIndex], topLeft = topLeft, size = tileSize)
+            drawRect(color = shade, topLeft = topLeft, size = tileSize)
         }
     }
     for (c in 0..columns) {
@@ -490,6 +501,23 @@ private fun DrawScope.drawMtrTileWall(wall: Color, onWall: Color) {
             end = Offset(size.width, y),
             strokeWidth = grout * 0.7f
         )
+    }
+}
+
+private fun mtrTileWeights(count: Int): IntArray = when (count) {
+    1 -> intArrayOf(100)
+    2 -> intArrayOf(75, 25)
+    3 -> intArrayOf(65, 20, 15)
+    4 -> intArrayOf(55, 20, 15, 10)
+    5 -> intArrayOf(50, 18, 14, 10, 8)
+    6 -> intArrayOf(40, 12, 12, 12, 12, 12)
+    else -> {
+        val weights = IntArray(count)
+        weights[0] = 30
+        val rest = 70 / (count - 1)
+        for (i in 1 until count) weights[i] = rest
+        weights[count - 1] += 70 - rest * (count - 1)
+        weights
     }
 }
 
