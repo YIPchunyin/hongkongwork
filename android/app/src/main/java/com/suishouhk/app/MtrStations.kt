@@ -1,5 +1,7 @@
 package com.suishouhk.app
 
+import androidx.compose.ui.graphics.Color
+
 /** 港铁官方车站代码对应的中文站名，用于到站目的地与站台显示。 */
 internal val mtrOfficialStationNames: Map<String, String> = mapOf(
     "ADM" to "金鐘",
@@ -59,6 +61,7 @@ internal val mtrOfficialStationNames: Map<String, String> = mapOf(
     "POA" to "寶琳",
     "PRE" to "太子",
     "QUB" to "鰂魚涌",
+    "RAC" to "馬場",
     "SHM" to "石門",
     "SHS" to "上水",
     "SHT" to "沙田",
@@ -100,6 +103,263 @@ internal val mtrOfficialStationNames: Map<String, String> = mapOf(
     "YMT" to "油麻地",
     "YUL" to "元朗",
 )
+
+private val mtrOfficialStationCodeByName: Map<String, String> =
+    mtrOfficialStationNames.entries.associate { (code, name) -> name to code }
+
+/** 港铁站台/站厅标志性的墙身瓷砖颜色（来自车站标色表）。 */
+private val mtrStationWallColors: Map<String, Color> = mapOf(
+    "CEN" to Color(0xFFAA0000),
+    "ADM" to Color(0xFF3A86D4),
+    "TST" to Color(0xFFFFEF00),
+    "JOR" to Color(0xFF69B72B),
+    "YMT" to Color(0xFFCCCCCC),
+    "MOK" to Color(0xFFBE2700),
+    "PRE" to Color(0xFF8674A1),
+    "SSP" to Color(0xFF016258),
+    "CSW" to Color(0xFFB5A265),
+    "LCK" to Color(0xFFE04300),
+    "MEF" to Color(0xFF1E90FF),
+    "LAK" to Color(0xFFBB2200),
+    "KWF" to Color(0xFF015437),
+    "KWH" to Color(0xFFFFEF00),
+    "TWH" to Color(0xFFA2B741),
+    "TSW" to Color(0xFFBB2200),
+    "WHA" to Color(0xFFAECFF0),
+    "HOM" to Color(0xFFA2CF5A),
+    "SKM" to Color(0xFF669933),
+    "KOT" to Color(0xFF007FFF),
+    "LOF" to Color(0xFF579E2F),
+    "WTS" to Color(0xFFFFFF00),
+    "DIH" to Color(0xFF000000),
+    "CHH" to Color(0xFF27408B),
+    "KOB" to Color(0xFFC80815),
+    "NTK" to Color(0xFFA4BF8B),
+    "KWT" to Color(0xFFFFFFFF),
+    "LAT" to Color(0xFF0083BE),
+    "YAT" to Color(0xFFFFEF00),
+    "TIK" to Color(0xFFDCD144),
+    "KET" to Color(0xFF95D0D0),
+    "HKU" to Color(0xFFB8DA89),
+    "SYP" to Color(0xFF8B7BA0),
+    "SHW" to Color(0xFFFFD280),
+    "WAC" to Color(0xFFE1EB2B),
+    "CAB" to Color(0xFFC8A2C8),
+    "TIH" to Color(0xFFFF7D00),
+    "FOH" to Color(0xFF4B8842),
+    "NOP" to Color(0xFFE86220),
+    "QUB" to Color(0xFF00918C),
+    "TAK" to Color(0xFFBB2200),
+    "SWH" to Color(0xFFFFCC00),
+    "SKW" to Color(0xFF191970),
+    "HFC" to Color(0xFFC01204),
+    "CHW" to Color(0xFF38510E),
+    "TKO" to Color(0xFFE60012),
+    "HAH" to Color(0xFF2EA9DF),
+    "POA" to Color(0xFFF28500),
+    "LHP" to Color(0xFF826F79),
+    "HOK" to Color(0xFFFFFAFA),
+    "KOW" to Color(0xFFACA28A),
+    "OLY" to Color(0xFF4584C4),
+    "NAC" to Color(0xFFF0EE86),
+    "TSY" to Color(0xFFA1C6CA),
+    "SUN" to Color(0xFF808080),
+    "TUC" to Color(0xFF6A5ACD),
+    "DIS" to Color(0xFF005533),
+    "AIR" to Color(0xFF808080),
+    "AWE" to Color(0xFFFFFFFF),
+    "EXC" to Color(0xFF94A8B0),
+    "HUH" to Color(0xFFF08080),
+    "MKK" to Color(0xFF006400),
+    "TAW" to Color(0xFF05117E),
+    "SHT" to Color(0xFFBB7796),
+    "FOT" to Color(0xFFFFA500),
+    "RAC" to Color(0xFF15AE69),
+    "UNI" to Color(0xFF00BFFF),
+    "TAP" to Color(0xFF976E9A),
+    "TWO" to Color(0xFFC89F05),
+    "FAN" to Color(0xFF9ACD32),
+    "SHS" to Color(0xFFF6A600),
+    "LOW" to Color(0xFF8DC476),
+    "KTU" to Color(0xFFAD9D95),
+    "LMC" to Color(0xFF009E9B),
+    "WKS" to Color(0xFF954535),
+    "MOS" to Color(0xFFE0B0FF),
+    "HEO" to Color(0xFF87CEFA),
+    "TSH" to Color(0xFF48D1CC),
+    "SHM" to Color(0xFFFBEC5D),
+    "CIO" to Color(0xFFFFBF00),
+    "STW" to Color(0xFFFFC0CB),
+    "CKT" to Color(0xFFFFD280),
+    "HIK" to Color(0xFF8FBE6C),
+    "KAT" to Color(0xFFFF8C00),
+    "SUW" to Color(0xFFD08A00),
+    "TKW" to Color(0xFFA9E2F3),
+    "ETS" to Color(0xFFFFFF00),
+    "AUS" to Color(0xFFB45529),
+    "TWW" to Color(0xFFA81C07),
+    "KSR" to Color(0xFFCC5500),
+    "YUL" to Color(0xFF40F5F5),
+    "LOP" to Color(0xFFFFB3BF),
+    "TIS" to Color(0xFFFC8A17),
+    "SIH" to Color(0xFF7FFFD4),
+    "TUM" to Color(0xFF035F94),
+    "OCP" to Color(0xFF00BFFF),
+    "WCH" to Color(0xFFFFFF00),
+    "LET" to Color(0xFFFF7F00),
+    "SOH" to Color(0xFF74B11B),
+    "AUT" to Color(0xFF5FD9F7),
+    "NTM" to Color(0xFF5FC387),
+    "SAT" to Color(0xFFDC0513),
+    "TCT" to Color(0xFF274060),
+    "NPT" to Color(0xFF274060),
+    "WEK" to Color(0xFF808080),
+)
+
+private val mtrStationWallTextColors: Map<String, Color> = mapOf(
+    "CEN" to Color(0xFFFFFFFF),
+    "ADM" to Color(0xFFFFFFFF),
+    "TST" to Color(0xFF000000),
+    "JOR" to Color(0xFFFFFFFF),
+    "YMT" to Color(0xFF000000),
+    "MOK" to Color(0xFFFFFFFF),
+    "PRE" to Color(0xFFFFFFFF),
+    "SSP" to Color(0xFFFFFFFF),
+    "CSW" to Color(0xFF000000),
+    "LCK" to Color(0xFFFFFFFF),
+    "MEF" to Color(0xFFFFFFFF),
+    "LAK" to Color(0xFFFFFFFF),
+    "KWF" to Color(0xFFFFFFFF),
+    "KWH" to Color(0xFF000000),
+    "TWH" to Color(0xFFFFFFFF),
+    "TSW" to Color(0xFFFFFFFF),
+    "WHA" to Color(0xFF000000),
+    "HOM" to Color(0xFF000000),
+    "SKM" to Color(0xFFFFFFFF),
+    "KOT" to Color(0xFFFFFFFF),
+    "LOF" to Color(0xFF000000),
+    "WTS" to Color(0xFF000000),
+    "DIH" to Color(0xFFFFFFFF),
+    "CHH" to Color(0xFFFFFFFF),
+    "KOB" to Color(0xFFFFFFFF),
+    "NTK" to Color(0xFFFFFFFF),
+    "KWT" to Color(0xFF000000),
+    "LAT" to Color(0xFFFFFFFF),
+    "YAT" to Color(0xFF000000),
+    "TIK" to Color(0xFF000000),
+    "KET" to Color(0xFF000000),
+    "HKU" to Color(0xFF000000),
+    "SYP" to Color(0xFF000000),
+    "SHW" to Color(0xFF6B4513),
+    "WAC" to Color(0xFF000000),
+    "CAB" to Color(0xFF000000),
+    "TIH" to Color(0xFF000000),
+    "FOH" to Color(0xFFFFFFFF),
+    "NOP" to Color(0xFF000000),
+    "QUB" to Color(0xFFFFFFFF),
+    "TAK" to Color(0xFFFFFFFF),
+    "SWH" to Color(0xFF000000),
+    "SKW" to Color(0xFFFFFFFF),
+    "HFC" to Color(0xFFFFFFFF),
+    "CHW" to Color(0xFFFFFFFF),
+    "TKO" to Color(0xFFFFFFFF),
+    "HAH" to Color(0xFF000000),
+    "POA" to Color(0xFF000000),
+    "LHP" to Color(0xFFFFFFFF),
+    "HOK" to Color(0xFF000000),
+    "KOW" to Color(0xFF000000),
+    "OLY" to Color(0xFF000000),
+    "NAC" to Color(0xFF000000),
+    "TSY" to Color(0xFF000000),
+    "SUN" to Color(0xFFC0C0C0),
+    "TUC" to Color(0xFF000000),
+    "DIS" to Color(0xFFD4AF37),
+    "AIR" to Color(0xFF000000),
+    "AWE" to Color(0xFF000000),
+    "EXC" to Color(0xFFFFFFFF),
+    "HUH" to Color(0xFF000000),
+    "MKK" to Color(0xFFFFFFFF),
+    "TAW" to Color(0xFFFFFFFF),
+    "SHT" to Color(0xFFFFFFFF),
+    "FOT" to Color(0xFFFFFFFF),
+    "RAC" to Color(0xFFFFFFFF),
+    "UNI" to Color(0xFFFFFFFF),
+    "TAP" to Color(0xFFFFFFFF),
+    "TWO" to Color(0xFFFFFFFF),
+    "FAN" to Color(0xFFFFFFFF),
+    "SHS" to Color(0xFFFFFFFF),
+    "LOW" to Color(0xFFFFFFFF),
+    "KTU" to Color(0xFFFFFFFF),
+    "LMC" to Color(0xFFFFFFFF),
+    "WKS" to Color(0xFFFFFFFF),
+    "MOS" to Color(0xFF000000),
+    "HEO" to Color(0xFF000000),
+    "TSH" to Color(0xFF000000),
+    "SHM" to Color(0xFF000000),
+    "CIO" to Color(0xFF000000),
+    "STW" to Color(0xFF000000),
+    "CKT" to Color(0xFF000000),
+    "HIK" to Color(0xFF182F4F),
+    "KAT" to Color(0xFF000000),
+    "SUW" to Color(0xFF000000),
+    "TKW" to Color(0xFF000000),
+    "ETS" to Color(0xFF000000),
+    "AUS" to Color(0xFFFFFFFF),
+    "TWW" to Color(0xFFFFFFFF),
+    "KSR" to Color(0xFFFFFFFF),
+    "YUL" to Color(0xFF000000),
+    "LOP" to Color(0xFF000000),
+    "TIS" to Color(0xFF000000),
+    "SIH" to Color(0xFF000000),
+    "TUM" to Color(0xFFFFFFFF),
+    "OCP" to Color(0xFFFFFFFF),
+    "WCH" to Color(0xFF000000),
+    "LET" to Color(0xFFFFFFFF),
+    "SOH" to Color(0xFFFFFFFF),
+    "AUT" to Color(0xFF000000),
+    "NTM" to Color(0xFF000000),
+    "SAT" to Color(0xFFFFFFFF),
+    "TCT" to Color(0xFFFFFFFF),
+    "NPT" to Color(0xFFFFFFFF),
+    "WEK" to Color(0xFF000000),
+)
+
+internal data class MtrStationWallStyle(
+    val wall: Color,
+    val onWall: Color
+)
+
+private val mtrStationWallStyles: Map<String, MtrStationWallStyle> =
+    mtrStationWallColors.mapValues { (code, wall) ->
+        MtrStationWallStyle(
+            wall = wall,
+            onWall = mtrStationWallTextColors[code] ?: readableTextColor(wall)
+        )
+    }
+
+private fun readableTextColor(background: Color): Color {
+    val luminance =
+        0.2126f * background.red + 0.7152f * background.green + 0.0722f * background.blue
+    return if (luminance > 0.60f) Color(0xFF1C1917) else Color.White
+}
+
+private fun normalizeMtrStationName(name: String): String =
+    name.replace('茘', '荔')
+        .replace(Regex("\\([^)]*\\)"), "")
+        .trim()
+
+internal fun mtrStationWallStyle(
+    code: String,
+    name: String,
+    fallbackColor: Color
+): MtrStationWallStyle {
+    val byName = mtrOfficialStationCodeByName[normalizeMtrStationName(name)]
+        ?.let { mtrStationWallStyles[it] }
+    if (byName != null) return byName
+    val byCode = mtrStationWallStyles[code.trim().uppercase()]
+    if (byCode != null) return byCode
+    return MtrStationWallStyle(fallbackColor, readableTextColor(fallbackColor))
+}
 
 internal fun mtrStationDisplayName(code: String, fallback: String): String {
     val key = code.trim().uppercase().ifEmpty { fallback.trim().uppercase() }

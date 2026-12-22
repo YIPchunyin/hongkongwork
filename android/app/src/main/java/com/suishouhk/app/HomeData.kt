@@ -81,6 +81,7 @@ data class MtrLineUi(val code: String, val name: String, val up: List<MtrTrain>,
 
 data class MtrUi(
     val station: String,
+    val stationCode: String = "",
     val stationEn: String,
     val distance: String,
     val lines: String,
@@ -400,6 +401,7 @@ suspend fun fetchMtr(context: Context, lat: Double, lng: Double): MtrUi? =
             }
             MtrUi(
                 station = station.optString("nameTc", "—"),
+                stationCode = station.optString("code", ""),
                 stationEn = station.optString("nameEn", ""),
                 distance = distance,
                 lines = if (stationLines.isNotEmpty()) stationLines.joinToString(" · ") else "—",

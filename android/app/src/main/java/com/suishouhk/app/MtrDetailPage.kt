@@ -47,8 +47,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -242,48 +244,46 @@ private fun MtrContent(data: MtrUi) {
 
 @Composable
 private fun MtrHero(data: MtrUi, liveAlpha: Float) {
+    val fallbackColor = data.stationLineCodes.firstOrNull()
+        ?.let { mtrLineColorOf(it) }
+        ?: Color(0xFFBE2700)
+    val style = mtrStationWallStyle(
+        code = data.stationCode,
+        name = data.station,
+        fallbackColor = fallbackColor
+    )
+    val onColor = style.onWall
+    val shape = RoundedCornerShape(28.dp)
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(Color(0xFFFF8A3D), Color(0xFFE1272E))
-                )
-            )
-            .padding(20.dp)
+            .clip(shape)
+            .background(style.wall)
+            .border(1.dp, onColor.copy(alpha = 0.14f), shape)
     ) {
         Canvas(Modifier.matchParentSize()) {
-            drawCircle(
-                color = Color.White.copy(alpha = 0.10f),
-                radius = size.width * 0.34f,
-                center = Offset(size.width * 1.02f, -size.height * 0.15f)
-            )
-            drawCircle(
-                color = Color.White.copy(alpha = 0.07f),
-                radius = size.width * 0.30f,
-                center = Offset(-size.width * 0.05f, size.height * 1.08f)
-            )
+            drawMtrTileWall(style.wall, onColor)
         }
-        Column {
+        Column(Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(99.dp))
-                        .background(Color.White.copy(alpha = 0.16f))
+                        .background(onColor.copy(alpha = 0.16f))
                         .padding(horizontal = 9.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         Icons.Filled.Place,
                         contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.9f),
+                        tint = onColor.copy(alpha = 0.9f),
                         modifier = Modifier.size(13.dp)
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
                         "最近车站",
-                        color = Color.White.copy(alpha = 0.92f),
+                        color = onColor.copy(alpha = 0.94f),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Medium
                     )
@@ -293,12 +293,12 @@ private fun MtrHero(data: MtrUi, liveAlpha: Float) {
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(99.dp))
-                            .background(Color.White.copy(alpha = 0.16f))
+                            .background(onColor.copy(alpha = 0.16f))
                             .padding(horizontal = 10.dp, vertical = 6.dp)
                     ) {
                         Text(
                             data.distance,
-                            color = Color.White,
+                            color = onColor,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -308,20 +308,26 @@ private fun MtrHero(data: MtrUi, liveAlpha: Float) {
             Spacer(Modifier.height(12.dp))
             Text(
                 data.station,
-                color = Color.White,
-                fontSize = 32.sp,
+                color = onColor,
+                fontSize = 34.sp,
                 fontWeight = FontWeight.Black
             )
             if (data.stationEn.isNotEmpty()) {
                 Text(
                     data.stationEn,
-                    color = Color.White.copy(alpha = 0.72f),
+                    color = onColor.copy(alpha = 0.74f),
                     fontSize = 12.sp
                 )
             }
             if (data.stationLineCodes.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(99.dp))
+                        .background(onColor.copy(alpha = 0.12f))
+                        .padding(horizontal = 5.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     data.stationLineCodes.take(5).forEach { code ->
                         MtrLineBadge(code)
                     }
@@ -331,7 +337,7 @@ private fun MtrHero(data: MtrUi, liveAlpha: Float) {
                 Spacer(Modifier.height(7.dp))
                 Text(
                     data.lines,
-                    color = Color.White.copy(alpha = 0.82f),
+                    color = onColor.copy(alpha = 0.82f),
                     fontSize = 11.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -342,7 +348,7 @@ private fun MtrHero(data: MtrUi, liveAlpha: Float) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(Color.White.copy(alpha = 0.12f))
+                    .background(onColor.copy(alpha = 0.12f))
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -350,18 +356,60 @@ private fun MtrHero(data: MtrUi, liveAlpha: Float) {
                     modifier = Modifier
                         .size(7.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFF86EFAC).copy(alpha = liveAlpha))
+                        .background(onColor.copy(alpha = liveAlpha))
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
                     "每 30 秒自动刷新 · 更新 ${data.updateTime.ifEmpty { "--" }}",
-                    color = Color.White.copy(alpha = 0.82f),
+                    color = onColor.copy(alpha = 0.84f),
                     fontSize = 10.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
         }
+    }
+}
+
+private fun DrawScope.drawMtrTileWall(wall: Color, onWall: Color) {
+    val tile = 15.dp.toPx()
+    val grout = 1.1.dp.toPx()
+    val columns = (size.width / tile).toInt() + 1
+    val rows = (size.height / tile).toInt() + 1
+
+    drawRect(color = wall)
+    for (r in 0 until rows) {
+        for (c in 0 until columns) {
+            val variant = (r * 17 + c * 31) % 7
+            val overlay = if ((r + c) % 2 == 0) {
+                Color.White.copy(alpha = 0.035f + variant * 0.011f)
+            } else {
+                Color.Black.copy(alpha = 0.025f + variant * 0.009f)
+            }
+            drawRect(
+                color = overlay,
+                topLeft = Offset(c * tile + grout / 2f, r * tile + grout / 2f),
+                size = Size(tile - grout, tile - grout)
+            )
+        }
+    }
+    for (c in 0..columns) {
+        val x = c * tile
+        drawLine(
+            color = onWall.copy(alpha = 0.085f),
+            start = Offset(x, 0f),
+            end = Offset(x, size.height),
+            strokeWidth = grout * 0.7f
+        )
+    }
+    for (r in 0..rows) {
+        val y = r * tile
+        drawLine(
+            color = onWall.copy(alpha = 0.085f),
+            start = Offset(0f, y),
+            end = Offset(size.width, y),
+            strokeWidth = grout * 0.7f
+        )
     }
 }
 
