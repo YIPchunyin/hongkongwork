@@ -1,7 +1,7 @@
 {
-  "versionCode": 44,
-  "versionName": "1.5.38",
-  "notes": "站名卡文字与线路徽章按同一行基线对齐：站名/线路徽章、英文站名/线路名两行分别等高，顶部标签与更新时间字号统一",
+  "versionCode": 45,
+  "versionName": "1.5.39",
+  "notes": "首页地铁卡：使用港铁官方标志、背景取所选车站墙身主色、仅显示下一班车并改为通栏卡片",
   "url": "https://hongkongwork.duckdns.org/apk/suishouhk.apk",
-  "publishedAt": "2026-12-22T18:09:45"
+  "publishedAt": "2026-12-22T18:22:38"
 }

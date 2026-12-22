@@ -55,7 +55,6 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.DirectionsBus
-import androidx.compose.material.icons.filled.DirectionsSubway
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.ReceiptLong
@@ -521,16 +520,12 @@ private fun HomeScreen(activity: ComponentActivity, onOpenAccount: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                RevealOnEnter(index = 3, modifier = Modifier.weight(1f)) {
-                    MtrCard(mtr, loading) { showMtr = true }
-                }
-                RevealOnEnter(index = 4, modifier = Modifier.weight(1f)) {
-                    BusCard(busFavorites) { showBus = true }
-                }
+            RevealOnEnter(index = 3, modifier = Modifier.fillMaxWidth()) {
+                MtrCard(mtr, loading) { showMtr = true }
+            }
+            Spacer(Modifier.height(12.dp))
+            RevealOnEnter(index = 4, modifier = Modifier.fillMaxWidth()) {
+                BusCard(busFavorites) { showBus = true }
             }
             Spacer(Modifier.height(12.dp))
             Row(
@@ -717,6 +712,7 @@ private fun HomeCardContainer(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     backgroundBrush: Brush? = null,
+    borderColor: Color = WarmLine,
     content: @Composable BoxScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(22.dp)
@@ -735,7 +731,7 @@ private fun HomeCardContainer(
     val background = if (backgroundBrush != null) base.background(backgroundBrush) else base.background(WarmSurface)
     Box(
         modifier = background
-            .border(1.dp, WarmLine, shape)
+            .border(1.dp, borderColor, shape)
             .padding(14.dp),
         content = content
     )
@@ -755,6 +751,27 @@ private fun FeatureTile(icon: ImageVector, background: Color, tint: Color) {
             contentDescription = null,
             tint = tint,
             modifier = Modifier.size(22.dp)
+        )
+    }
+}
+
+@Composable
+private fun MtrLogoBadge() {
+    Box(
+        modifier = Modifier
+            .size(42.dp)
+            .clip(RoundedCornerShape(13.dp))
+            .background(Color.White)
+            .border(1.dp, Color(0x14000000), RoundedCornerShape(13.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        // 港铁官方标志
+        Image(
+            painter = painterResource(R.drawable.mtr_logo),
+            contentDescription = "港铁",
+            modifier = Modifier
+                .width(30.dp)
+                .height(24.dp)
         )
     }
 }
@@ -874,62 +891,55 @@ private fun ExchangeCard(data: ExchangeUi?, loading: Boolean, onClick: () -> Uni
 
 @Composable
 private fun MtrCard(data: MtrUi?, loading: Boolean, onClick: () -> Unit) {
+    val fallbackColor = data?.stationLineCodes?.firstOrNull()
+        ?.let { mtrLineColorOf(it) }
+        ?: Color(0xFFBE2700)
+    val style = mtrStationWallStyle(
+        code = data?.stationCode.orEmpty(),
+        name = data?.station.orEmpty(),
+        fallbackColor = fallbackColor
+    )
+    val onColor = style.onWall
     HomeCardContainer(
         onClick = onClick,
-        backgroundBrush = Brush.linearGradient(listOf(Color(0xFFFFF9F0), Color.White))
+        backgroundBrush = Brush.linearGradient(listOf(style.wall, style.wall)),
+        borderColor = onColor.copy(alpha = 0.14f)
     ) {
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FeatureTile(Icons.Filled.DirectionsSubway, Color(0xFFFFF1DE), Color(0xFFD6731E))
+                MtrLogoBadge()
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("地铁", fontSize = 11.sp, color = WarmInk3, fontWeight = FontWeight.Medium)
+                    Text(
+                        "地铁",
+                        fontSize = 11.sp,
+                        color = onColor.copy(alpha = 0.74f),
+                        fontWeight = FontWeight.Medium
+                    )
                     Text(
                         data?.station ?: "最近车站",
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
-                        color = WarmInk,
+                        color = onColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
                 if (data?.distance?.isNotEmpty() == true) {
-                    Text(data.distance, fontSize = 10.sp, color = WarmInk3)
+                    Text(
+                        data.distance,
+                        fontSize = 10.sp,
+                        color = onColor.copy(alpha = 0.74f)
+                    )
                 }
-            }
-            Spacer(Modifier.height(5.dp))
-            if (data != null && data.stationLineCodes.isNotEmpty()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    data.stationLineCodes.take(3).forEach { code ->
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = mtrLineColorOf(code)
-                        ) {
-                            Text(
-                                code,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
-                    }
-                }
-            } else {
-                Text(
-                    data?.lines ?: loadingText(loading),
-                    fontSize = 10.sp,
-                    color = WarmInk2,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
             }
             Spacer(Modifier.weight(1f))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    data?.next ?: "下一班 --",
-                    color = WarmInk2,
-                    fontSize = 11.sp,
+                    data?.next ?: if (loading) "正在获取下一班…" else "下一班 --",
+                    color = onColor,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
@@ -937,8 +947,8 @@ private fun MtrCard(data: MtrUi?, loading: Boolean, onClick: () -> Unit) {
                 Icon(
                     Icons.Filled.ChevronRight,
                     contentDescription = null,
-                    tint = WarmInk3,
-                    modifier = Modifier.size(15.dp)
+                    tint = onColor.copy(alpha = 0.8f),
+                    modifier = Modifier.size(17.dp)
                 )
             }
         }
