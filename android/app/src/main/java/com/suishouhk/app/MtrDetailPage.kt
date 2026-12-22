@@ -400,17 +400,18 @@ private fun MtrHero(
                     Text(
                         "更新 ${data.updateTime.ifEmpty { "--" }}",
                         color = onColor.copy(alpha = 0.78f),
-                        fontSize = 9.sp
+                        fontSize = 10.sp
                     )
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
                     Text(
                         data.station,
                         color = onColor,
                         fontSize = 32.sp,
+                        lineHeight = 38.sp,
                         fontWeight = FontWeight.Black,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -419,7 +420,10 @@ private fun MtrHero(
                         Text(
                             data.stationEn,
                             color = onColor.copy(alpha = 0.74f),
-                            fontSize = 11.sp
+                            fontSize = 11.sp,
+                            lineHeight = 16.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -429,17 +433,21 @@ private fun MtrHero(
                         modifier = Modifier.widthIn(max = 150.dp),
                         horizontalAlignment = Alignment.End
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(
+                            modifier = Modifier.height(38.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
                             data.stationLineCodes.take(5).forEach { code ->
                                 MtrLineBadge(code)
                             }
                         }
                         if (data.lines.isNotEmpty() && data.lines != "—") {
-                            Spacer(Modifier.height(3.dp))
                             Text(
                                 data.lines,
                                 color = onColor.copy(alpha = 0.82f),
-                                fontSize = 10.sp,
+                                fontSize = 11.sp,
+                                lineHeight = 16.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )

@@ -1,7 +1,7 @@
 {
-  "versionCode": 43,
-  "versionName": "1.5.37",
-  "notes": "站名卡墙身改回单色纸皮石马赛克，取消多色混排；保留修正后的各站主色，缩小瓷砖颗粒",
+  "versionCode": 44,
+  "versionName": "1.5.38",
+  "notes": "站名卡文字与线路徽章按同一行基线对齐：站名/线路徽章、英文站名/线路名两行分别等高，顶部标签与更新时间字号统一",
   "url": "https://hongkongwork.duckdns.org/apk/suishouhk.apk",
-  "publishedAt": "2026-12-22T18:01:17"
+  "publishedAt": "2026-12-22T18:09:45"
 }
