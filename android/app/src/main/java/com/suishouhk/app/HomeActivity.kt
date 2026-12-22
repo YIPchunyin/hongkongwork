@@ -101,6 +101,7 @@ import androidx.core.view.WindowCompat
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import java.util.Calendar
+import java.util.Locale
 
 class HomeActivity : ComponentActivity() {
 
@@ -841,47 +842,110 @@ private fun WeatherCard(data: WeatherUi?, loading: Boolean, onClick: () -> Unit)
 
 @Composable
 private fun ExchangeCard(data: ExchangeUi?, loading: Boolean, onClick: () -> Unit) {
+    var hkdToCny by rememberSaveable { mutableStateOf(true) }
+    val rate = data?.rate?.takeIf { it > 0.0 } ?: 0.0
+    val reverseRate = data?.reverse?.takeIf { it > 0.0 }
+        ?: if (rate > 0.0) 1.0 / rate else 0.0
+    val quoteLabel = if (hkdToCny) "HK$100 兑换" else "¥100 兑换"
+    val convertedValue = when {
+        hkdToCny && rate > 0.0 -> String.format(Locale.US, "¥%.2f", 100.0 * rate)
+        !hkdToCny && reverseRate > 0.0 -> String.format(Locale.US, "HK$%.2f", 100.0 * reverseRate)
+        else -> if (hkdToCny) "¥--" else "HK$--"
+    }
+    val rateLine = when {
+        data == null -> loadingText(loading)
+        rate <= 0.0 -> "暂无汇率"
+        hkdToCny -> String.format(Locale.US, "1 CNY = %.4f HKD", reverseRate)
+        else -> String.format(Locale.US, "1 HKD = %.4f CNY", rate)
+    }
     HomeCardContainer(
         onClick = onClick,
-        backgroundBrush = Brush.linearGradient(listOf(Color(0xFFF0FDF4), Color.White))
+        backgroundBrush = Brush.linearGradient(
+            listOf(Color(0xFF064E3B), Color(0xFF0B7F63))
+        ),
+        borderColor = Color.White.copy(alpha = 0.14f),
+        backgroundContent = {
+            Canvas(Modifier.matchParentSize()) {
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.10f),
+                    radius = size.width * 0.55f,
+                    center = Offset(size.width * 0.94f, size.height * 0.02f)
+                )
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.06f),
+                    radius = size.width * 0.40f,
+                    center = Offset(size.width * 0.02f, size.height * 1.0f)
+                )
+            }
+        }
     ) {
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FeatureTile(Icons.Filled.CurrencyExchange, Color(0xFFDFF7EE), Color(0xFF119C72))
-                Spacer(Modifier.width(10.dp))
+                FeatureTile(
+                    Icons.Filled.CurrencyExchange,
+                    Color.White.copy(alpha = 0.16f),
+                    Color.White
+                )
+                Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("汇率", fontSize = 11.sp, color = WarmInk3, fontWeight = FontWeight.Medium)
                     Text(
-                        "HK$100 兑换",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = WarmInk
+                        "汇率换算",
+                        fontSize = 11.sp,
+                        color = Color.White.copy(alpha = 0.9f),
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        "港币 ⇄ 人民币",
+                        fontSize = 9.sp,
+                        color = Color.White.copy(alpha = 0.7f)
                     )
                 }
+                Icon(
+                    Icons.Filled.ChevronRight,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.7f),
+                    modifier = Modifier.size(15.dp)
+                )
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.weight(1f))
             Text(
-                data?.value ?: "¥--",
-                color = WarmInk,
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Black
+                quoteLabel,
+                fontSize = 11.sp,
+                color = Color.White.copy(alpha = 0.82f)
+            )
+            Text(
+                convertedValue,
+                color = Color.White,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Black,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.weight(1f))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    data?.sub ?: loadingText(loading),
-                    color = WarmInk3,
-                    fontSize = 10.sp,
+                    rateLine,
+                    color = Color.White.copy(alpha = 0.78f),
+                    fontSize = 9.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
-                Icon(
-                    Icons.Filled.ChevronRight,
-                    contentDescription = null,
-                    tint = WarmInk3,
-                    modifier = Modifier.size(15.dp)
-                )
+                Spacer(Modifier.width(4.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(99.dp))
+                        .background(Color.White.copy(alpha = 0.92f))
+                        .pressClickable { hkdToCny = !hkdToCny }
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        "切换",
+                        color = Color(0xFF047857),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
     }
