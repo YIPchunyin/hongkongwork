@@ -18,7 +18,8 @@ internal data class RestockList(
     val id: Long,
     val title: String,
     val createdAt: Long,
-    val items: List<RestockItem>
+    val items: List<RestockItem>,
+    val columns: Int = 1
 )
 
 internal data class ParsedRestock(
@@ -115,7 +116,8 @@ internal fun loadRestockLists(context: Context): List<RestockList> {
                 id = listId,
                 title = o.optString("title", "补货清单"),
                 createdAt = o.optLong("createdAt", 0L),
-                items = items
+                items = items,
+                columns = o.optInt("columns", 1).coerceIn(1, 2)
             )
         }
         result.sortedWith(
@@ -133,6 +135,7 @@ internal fun saveRestockLists(context: Context, lists: List<RestockList>) {
         o.put("id", list.id)
         o.put("title", list.title)
         o.put("createdAt", list.createdAt)
+        o.put("columns", list.columns.coerceIn(1, 2))
         val itemsArray = JSONArray()
         for (item in list.items) {
             val itemObj = JSONObject()
