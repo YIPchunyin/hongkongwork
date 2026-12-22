@@ -429,13 +429,7 @@ private fun MtrHero(
                         modifier = Modifier.widthIn(max = 150.dp),
                         horizontalAlignment = Alignment.End
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(99.dp))
-                                .background(onColor.copy(alpha = 0.12f))
-                                .padding(horizontal = 5.dp, vertical = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             data.stationLineCodes.take(5).forEach { code ->
                                 MtrLineBadge(code)
                             }
@@ -561,13 +555,13 @@ private fun MtrLineCard(line: MtrLineUi, liveAlpha: Float) {
                 ) {
                     MtrDirectionColumn(
                         label = "↑ 上行",
-                        trains = line.up,
+                        trains = line.up.take(3),
                         lineColor = lineColor,
                         modifier = Modifier.weight(1f)
                     )
                     MtrDirectionColumn(
                         label = "↓ 下行",
-                        trains = line.down,
+                        trains = line.down.take(3),
                         lineColor = lineColor,
                         modifier = Modifier.weight(1f)
                     )
