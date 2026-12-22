@@ -94,6 +94,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -714,13 +715,14 @@ private fun HomeCardContainer(
     modifier: Modifier = Modifier,
     backgroundBrush: Brush? = null,
     borderColor: Color = WarmLine,
+    height: Dp = 160.dp,
     backgroundContent: @Composable BoxScope.() -> Unit = {},
     content: @Composable BoxScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(22.dp)
     val base = modifier
         .fillMaxWidth()
-        .height(160.dp)
+        .height(height)
         .shadow(
             elevation = 6.dp,
             shape = shape,
@@ -962,10 +964,13 @@ private fun MtrCard(data: MtrUi?, loading: Boolean, onClick: () -> Unit) {
         fallbackColor = fallbackColor
     )
     val onColor = style.onWall
+    val lineInfos = data?.lineInfos.orEmpty()
+    val extraHeight = 40.dp * (lineInfos.size - 2).coerceAtLeast(0)
     HomeCardContainer(
         onClick = onClick,
         backgroundBrush = Brush.linearGradient(listOf(style.wall, style.wall)),
         borderColor = onColor.copy(alpha = 0.14f),
+        height = 160.dp + extraHeight,
         backgroundContent = {
             Canvas(Modifier.matchParentSize()) {
                 drawMtrTileWall(style.wall, onColor)
@@ -979,13 +984,13 @@ private fun MtrCard(data: MtrUi?, loading: Boolean, onClick: () -> Unit) {
                 Column(Modifier.weight(1f)) {
                     Text(
                         "地铁",
-                        fontSize = 11.sp,
-                        color = onColor.copy(alpha = 0.74f),
+                        fontSize = 12.sp,
+                        color = onColor.copy(alpha = 0.78f),
                         fontWeight = FontWeight.Medium
                     )
                     Text(
                         data?.station ?: "最近车站",
-                        fontSize = 17.sp,
+                        fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = onColor,
                         maxLines = 1,
@@ -995,12 +1000,11 @@ private fun MtrCard(data: MtrUi?, loading: Boolean, onClick: () -> Unit) {
                 if (data?.distance?.isNotEmpty() == true) {
                     Text(
                         data.distance,
-                        fontSize = 10.sp,
-                        color = onColor.copy(alpha = 0.74f)
+                        fontSize = 11.sp,
+                        color = onColor.copy(alpha = 0.76f)
                     )
                 }
             }
-            val lineInfos = data?.lineInfos.orEmpty()
             if (lineInfos.isEmpty()) {
                 Box(
                     modifier = Modifier
@@ -1014,8 +1018,8 @@ private fun MtrCard(data: MtrUi?, loading: Boolean, onClick: () -> Unit) {
                             data == null -> "获取失败"
                             else -> "暂无班次"
                         },
-                        color = onColor.copy(alpha = 0.7f),
-                        fontSize = 12.sp
+                        color = onColor.copy(alpha = 0.72f),
+                        fontSize = 14.sp
                     )
                 }
             } else {
@@ -1045,18 +1049,47 @@ private fun MtrHomeLineRow(line: MtrLineUi, onColor: Color) {
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        MtrLineBadge(line.code)
+        MtrLineBadge(line.code, 10.sp)
         Spacer(Modifier.width(6.dp))
-        MtrHomeDirection(
-            up = true,
-            train = line.up.firstOrNull(),
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            MtrHomeDirectionRow(
+                up = true,
+                trains = line.up.take(2),
+                onColor = onColor
+            )
+            MtrHomeDirectionRow(
+                up = false,
+                trains = line.down.take(2),
+                onColor = onColor
+            )
+        }
+    }
+}
+
+@Composable
+private fun MtrHomeDirectionRow(up: Boolean, trains: List<MtrTrain>, onColor: Color) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            if (up) "↑ 上行" else "↓ 下行",
+            color = onColor.copy(alpha = 0.72f),
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Spacer(Modifier.width(4.dp))
+        MtrHomeTrainCell(
+            train = trains.getOrNull(0),
             onColor = onColor,
             modifier = Modifier.weight(1f)
         )
-        Spacer(Modifier.width(6.dp))
-        MtrHomeDirection(
-            up = false,
-            train = line.down.firstOrNull(),
+        Spacer(Modifier.width(4.dp))
+        MtrHomeTrainCell(
+            train = trains.getOrNull(1),
             onColor = onColor,
             modifier = Modifier.weight(1f)
         )
@@ -1064,8 +1097,7 @@ private fun MtrHomeLineRow(line: MtrLineUi, onColor: Color) {
 }
 
 @Composable
-private fun MtrHomeDirection(
-    up: Boolean,
+private fun MtrHomeTrainCell(
     train: MtrTrain?,
     onColor: Color,
     modifier: Modifier = Modifier
@@ -1074,24 +1106,17 @@ private fun MtrHomeDirection(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            if (up) "↑ 上行" else "↓ 下行",
-            color = onColor.copy(alpha = 0.66f),
-            fontSize = 9.sp,
-            fontWeight = FontWeight.Medium
-        )
-        Spacer(Modifier.width(4.dp))
         if (train == null) {
             Text(
                 "—",
-                color = onColor.copy(alpha = 0.55f),
-                fontSize = 11.sp
+                color = onColor.copy(alpha = 0.5f),
+                fontSize = 15.sp
             )
         } else {
             Text(
                 mtrStationDisplayName(train.destCode, train.dest),
                 color = onColor,
-                fontSize = 11.sp,
+                fontSize = 15.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
@@ -1100,7 +1125,7 @@ private fun MtrHomeDirection(
             Text(
                 train.etaText,
                 color = onColor,
-                fontSize = 11.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold
             )
         }

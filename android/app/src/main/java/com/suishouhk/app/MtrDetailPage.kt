@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -670,14 +671,14 @@ private fun MtrTrainRow(train: MtrTrain, lineColor: Color) {
 }
 
 @Composable
-internal fun MtrLineBadge(code: String) {
+internal fun MtrLineBadge(code: String, fontSize: TextUnit = 9.sp) {
     Surface(
         shape = RoundedCornerShape(6.dp),
         color = mtrLineColorOf(code)
     ) {
         Text(
             code,
-            fontSize = 9.sp,
+            fontSize = fontSize,
             fontWeight = FontWeight.Bold,
             color = Color.White,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)

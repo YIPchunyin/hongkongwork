@@ -1,7 +1,7 @@
 {
-  "versionCode": 47,
-  "versionName": "1.5.41",
-  "notes": "首页汇率卡 UI 重做：深绿渐变卡面、信息层级重排，新增“切换”按钮支持港币换人民币/人民币换港币",
+  "versionCode": 48,
+  "versionName": "1.5.42",
+  "notes": "首页地铁卡：每条线每个方向改为显示连续两班车，并放大站名、线路徽章与班次字体；四线站自动加高卡片",
   "url": "https://hongkongwork.duckdns.org/apk/suishouhk.apk",
-  "publishedAt": "2026-12-22T18:39:00"
+  "publishedAt": "2026-12-22T20:08:27"
 }
