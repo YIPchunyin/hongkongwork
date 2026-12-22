@@ -1,7 +1,7 @@
 {
-  "versionCode": 42,
-  "versionName": "1.5.36",
-  "notes": "按港铁各站公开色系重做瓦墙配色：补全每站双色/多色纸皮石色（如旺角猩红+浅灰、何文田草绿+银灰、彩虹灰蓝+彩虹色、钻石山黑+白+青瓷绿等），并补充港大、显径、屯门、会展等站配色",
+  "versionCode": 43,
+  "versionName": "1.5.37",
+  "notes": "站名卡墙身改回单色纸皮石马赛克，取消多色混排；保留修正后的各站主色，缩小瓷砖颗粒",
   "url": "https://hongkongwork.duckdns.org/apk/suishouhk.apk",
-  "publishedAt": "2026-12-22T17:44:27"
+  "publishedAt": "2026-12-22T18:01:17"
 }
