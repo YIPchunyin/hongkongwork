@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
@@ -62,11 +63,17 @@ import androidx.compose.ui.window.DialogProperties
 internal fun MtrDetailPage(
     data: MtrUi?,
     loading: Boolean,
+    selectedStationCode: String,
+    onSelectStation: (String?) -> Unit,
     onDismiss: () -> Unit,
     onRefresh: () -> Unit
 ) {
+    var showStationPicker by remember { mutableStateOf(false) }
+
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            if (showStationPicker) showStationPicker = false else onDismiss()
+        },
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
             decorFitsSystemWindows = false
@@ -76,79 +83,112 @@ internal fun MtrDetailPage(
             modifier = Modifier.fillMaxSize(),
             color = WarmPage
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-            ) {
-                Row(
+            if (showStationPicker) {
+                MtrStationPickerContent(
+                    currentCode = selectedStationCode.takeIf { it.isNotEmpty() },
+                    usingNearest = selectedStationCode.isEmpty(),
+                    onSelect = { code ->
+                        showStationPicker = false
+                        onSelectStation(code)
+                    },
+                    onDismiss = { showStationPicker = false }
+                )
+            } else {
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
                 ) {
-                    IconButton(onClick = onDismiss) {
-                        Icon(
-                            Icons.Filled.ArrowBack,
-                            contentDescription = "返回",
-                            tint = WarmInk
-                        )
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            "港铁到站",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = WarmInk
-                        )
-                        Text(
-                            "MTR · 实时班次",
-                            fontSize = 10.sp,
-                            color = WarmInk3
-                        )
-                    }
-                    if (loading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = BrandEmerald
-                        )
-                        Spacer(Modifier.width(14.dp))
-                    } else {
-                        IconButton(onClick = onRefresh) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = onDismiss) {
                             Icon(
-                                Icons.Filled.Refresh,
-                                contentDescription = "刷新",
-                                tint = WarmInk2
+                                Icons.Filled.ArrowBack,
+                                contentDescription = "返回",
+                                tint = WarmInk
                             )
                         }
-                    }
-                }
-
-                if (data == null) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "港铁到站",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = WarmInk
+                            )
+                            Text(
+                                "MTR · 实时班次",
+                                fontSize = 10.sp,
+                                color = WarmInk3
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(99.dp))
+                                .background(WarmSurface)
+                                .border(1.dp, WarmLine, RoundedCornerShape(99.dp))
+                                .pressClickable { showStationPicker = true }
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                "选站",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = WarmInk
+                            )
+                        }
+                        Spacer(Modifier.width(2.dp))
                         if (loading) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                CircularProgressIndicator(color = BrandEmerald)
-                                Spacer(Modifier.height(10.dp))
-                                Text("正在加载地铁…", fontSize = 12.sp, color = WarmInk3)
-                            }
+                            CircularProgressIndicator(
+                                modifier = Modifier
+                                    .padding(horizontal = 14.dp)
+                                    .size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = BrandEmerald
+                            )
                         } else {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("地铁获取失败", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = WarmInk)
-                                Spacer(Modifier.height(4.dp))
-                                Text("检查网络后再试一次", fontSize = 12.sp, color = WarmInk3)
-                                Spacer(Modifier.height(10.dp))
-                                TextButton(onClick = onRefresh) { Text("重试") }
+                            IconButton(onClick = onRefresh) {
+                                Icon(
+                                    Icons.Filled.Refresh,
+                                    contentDescription = "刷新",
+                                    tint = WarmInk2
+                                )
                             }
                         }
                     }
-                } else {
-                    MtrContent(data)
+
+                    if (data == null) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (loading) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    CircularProgressIndicator(color = BrandEmerald)
+                                    Spacer(Modifier.height(10.dp))
+                                    Text("正在加载地铁…", fontSize = 12.sp, color = WarmInk3)
+                                }
+                            } else {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text("地铁获取失败", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = WarmInk)
+                                    Spacer(Modifier.height(4.dp))
+                                    Text("检查网络后再试一次", fontSize = 12.sp, color = WarmInk3)
+                                    Spacer(Modifier.height(10.dp))
+                                    TextButton(onClick = onRefresh) { Text("重试") }
+                                }
+                            }
+                        }
+                    } else {
+                        MtrContent(
+                            data = data,
+                            usingNearest = selectedStationCode.isEmpty(),
+                            onChooseStation = { showStationPicker = true }
+                        )
+                    }
                 }
             }
         }
@@ -156,7 +196,11 @@ internal fun MtrDetailPage(
 }
 
 @Composable
-private fun MtrContent(data: MtrUi) {
+private fun MtrContent(
+    data: MtrUi,
+    usingNearest: Boolean,
+    onChooseStation: () -> Unit
+) {
     var showMap by remember { mutableStateOf(false) }
     val transition = rememberInfiniteTransition(label = "mtrLive")
     val liveAlpha by transition.animateFloat(
@@ -176,7 +220,12 @@ private fun MtrContent(data: MtrUi) {
             .padding(horizontal = 16.dp)
             .padding(bottom = 28.dp)
     ) {
-        MtrHero(data, liveAlpha)
+        MtrHero(
+            data = data,
+            liveAlpha = liveAlpha,
+            stationLabel = if (usingNearest) "最近车站" else "已选车站",
+            onChooseStation = onChooseStation
+        )
         Spacer(Modifier.height(12.dp))
         MtrMapEntry { showMap = true }
         Spacer(Modifier.height(16.dp))
@@ -243,7 +292,12 @@ private fun MtrContent(data: MtrUi) {
 }
 
 @Composable
-private fun MtrHero(data: MtrUi, liveAlpha: Float) {
+private fun MtrHero(
+    data: MtrUi,
+    liveAlpha: Float,
+    stationLabel: String,
+    onChooseStation: () -> Unit
+) {
     val fallbackColor = data.stationLineCodes.firstOrNull()
         ?.let { mtrLineColorOf(it) }
         ?: Color(0xFFBE2700)
@@ -271,6 +325,7 @@ private fun MtrHero(data: MtrUi, liveAlpha: Float) {
                     modifier = Modifier
                         .clip(RoundedCornerShape(99.dp))
                         .background(onColor.copy(alpha = 0.16f))
+                        .pressClickable(onClick = onChooseStation)
                         .padding(horizontal = 9.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -282,10 +337,17 @@ private fun MtrHero(data: MtrUi, liveAlpha: Float) {
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        "最近车站",
+                        stationLabel,
                         color = onColor.copy(alpha = 0.94f),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Medium
+                    )
+                    Spacer(Modifier.width(2.dp))
+                    Icon(
+                        Icons.Filled.ExpandMore,
+                        contentDescription = null,
+                        tint = onColor.copy(alpha = 0.9f),
+                        modifier = Modifier.size(14.dp)
                     )
                 }
                 Spacer(Modifier.weight(1f))
@@ -646,7 +708,7 @@ private fun MtrTrainRow(train: MtrTrain, lineColor: Color) {
 }
 
 @Composable
-private fun MtrLineBadge(code: String) {
+internal fun MtrLineBadge(code: String) {
     Surface(
         shape = RoundedCornerShape(6.dp),
         color = mtrLineColorOf(code)

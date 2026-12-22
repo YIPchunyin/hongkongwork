@@ -353,6 +353,12 @@ private fun HomeScreen(activity: ComponentActivity, onOpenAccount: () -> Unit) {
     var refreshKey by remember { mutableStateOf(0) }
     var weather by remember { mutableStateOf<WeatherUi?>(null) }
     var mtr by remember { mutableStateOf<MtrUi?>(null) }
+    var selectedMtrCode by remember {
+        mutableStateOf(
+            prefs.getString("mtr_selected_station", "").orEmpty()
+                .takeIf { mtrStationOptionsByCode.containsKey(it) } ?: ""
+        )
+    }
     var exchange by remember { mutableStateOf<ExchangeUi?>(null) }
     var loading by remember { mutableStateOf(true) }
     var showWeather by remember { mutableStateOf(false) }
@@ -394,8 +400,19 @@ private fun HomeScreen(activity: ComponentActivity, onOpenAccount: () -> Unit) {
         }
     }
 
+    suspend fun loadMtrNow(): MtrUi? {
+        val station = selectedMtrCode
+            .takeIf { it.isNotEmpty() }
+            ?.let { mtrStationOptionsByCode[it] }
+        return if (station != null) {
+            fetchMtrStation(context, station)
+        } else {
+            fetchMtr(context, lat, lng)
+        }
+    }
+
     // 首次加载 / 手动刷新：三张数据卡片并行请求（网络在 IO 线程）
-    LaunchedEffect(locationReady, refreshKey) {
+    LaunchedEffect(locationReady, refreshKey, selectedMtrCode) {
         if (!locationReady) return@LaunchedEffect
         loading = true
         weather = null
@@ -403,7 +420,7 @@ private fun HomeScreen(activity: ComponentActivity, onOpenAccount: () -> Unit) {
         exchange = null
         coroutineScope {
             val w = async { fetchWeather(context, lat, lng) }
-            val m = async { fetchMtr(context, lat, lng) }
+            val m = async { loadMtrNow() }
             val e = async { fetchExchange(context) }
             weather = w.await()
             mtr = m.await()
@@ -413,11 +430,11 @@ private fun HomeScreen(activity: ComponentActivity, onOpenAccount: () -> Unit) {
     }
 
     // 地铁到站每 30 秒自动刷新
-    LaunchedEffect(locationReady, lat, lng) {
+    LaunchedEffect(locationReady, lat, lng, selectedMtrCode) {
         if (!locationReady) return@LaunchedEffect
         while (true) {
             kotlinx.coroutines.delay(30_000)
-            fetchMtr(context, lat, lng)?.let { mtr = it }
+            loadMtrNow()?.let { mtr = it }
         }
     }
 
@@ -574,6 +591,16 @@ private fun HomeScreen(activity: ComponentActivity, onOpenAccount: () -> Unit) {
         MtrDetailPage(
             data = mtr,
             loading = loading,
+            selectedStationCode = selectedMtrCode,
+            onSelectStation = { code ->
+                val next = code ?: ""
+                if (next != selectedMtrCode) {
+                    selectedMtrCode = next
+                    prefs.edit().putString("mtr_selected_station", next).apply()
+                    loading = true
+                    mtr = null
+                }
+            },
             onDismiss = { showMtr = false },
             onRefresh = { refreshKey++ }
         )
