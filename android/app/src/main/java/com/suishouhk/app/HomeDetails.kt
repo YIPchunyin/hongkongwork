@@ -422,7 +422,7 @@ private fun TrainRow(train: MtrTrain) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            train.dest,
+            mtrStationDisplayName(train.destCode, train.dest),
             fontSize = 10.sp,
             color = Color(0xFF334155),
             maxLines = 1,

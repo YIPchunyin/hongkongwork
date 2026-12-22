@@ -1,7 +1,7 @@
 {
-  "versionCode": 36,
-  "versionName": "1.5.30",
-  "notes": "补货清单详情支持每行 1 列/2 列切换，按清单保存显示偏好；双列使用紧凑物品卡片",
+  "versionCode": 37,
+  "versionName": "1.5.31",
+  "notes": "重做地铁到站界面：新 hero、线路图入口、线路卡片和实时进度，站台编号改为①②③圆圈数字；用港铁官方代码表修正 WHA=黃埔 等目的地站名",
   "url": "https://hongkongwork.duckdns.org/apk/suishouhk.apk",
-  "publishedAt": "2026-12-22T16:08:08"
+  "publishedAt": "2026-12-22T16:20:15"
 }

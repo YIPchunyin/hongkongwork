@@ -76,7 +76,7 @@ data class WeatherUi(
     val lightning: List<LightningStrike>
 )
 
-data class MtrTrain(val dest: String, val etaText: String, val platform: String)
+data class MtrTrain(val dest: String, val etaText: String, val platform: String, val destCode: String = "")
 data class MtrLineUi(val code: String, val name: String, val up: List<MtrTrain>, val down: List<MtrTrain>)
 
 data class MtrUi(
@@ -340,6 +340,7 @@ private fun parseMtrTrains(arr: JSONArray?): List<MtrTrain> {
         list.add(
             MtrTrain(
                 dest = o.optString("dest", ""),
+                destCode = o.optString("destCode", ""),
                 etaText = eta,
                 platform = o.optString("plat", "")
             )
@@ -391,7 +392,7 @@ suspend fun fetchMtr(context: Context, lat: Double, lng: Double): MtrUi? =
                     if (!nextSet) {
                         val first = up.firstOrNull() ?: down.firstOrNull()
                         if (first != null) {
-                            nextText = "下一班 ${first.dest} ${first.etaText}"
+                            nextText = "下一班 ${mtrStationDisplayName(first.destCode, first.dest)} ${first.etaText}"
                             nextSet = true
                         }
                     }
