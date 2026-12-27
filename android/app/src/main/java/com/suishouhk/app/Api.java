@@ -30,7 +30,8 @@ public class Api {
         conn.setReadTimeout(25000);
         conn.setRequestProperty("Accept", "application/json");
         String token = token(c);
-        if (!token.isEmpty()) {
+        boolean sentToken = !token.isEmpty();
+        if (sentToken) {
             conn.setRequestProperty("Authorization", "Bearer " + token);
         }
         if (body != null) {
@@ -53,6 +54,12 @@ public class Api {
         }
         conn.disconnect();
         String text = sb.toString();
+        if (code == 401 && sentToken
+                && !path.startsWith("/api/auth/login")
+                && !path.startsWith("/api/auth/register")) {
+            AuthSession.INSTANCE.expire(c, token);
+            throw new AuthException("登录已过期");
+        }
         if (text.isEmpty()) {
             if (code == 401) throw new AuthException("登录已过期");
             JSONObject empty = new JSONObject();

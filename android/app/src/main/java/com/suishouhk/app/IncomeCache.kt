@@ -60,43 +60,60 @@ private object IncomeDb {
         return db
     }
 
-    /** 换了账号就清空本地缓存，避免把上一个账号的数据带给新账号 */
+    /**
+     * 用稳定的用户 ID 判断本地缓存归属，换账号才清空。
+     * 旧版本用用户名判断；改名后会把同一账号误判成新账号并清空缓存，这里同时迁移旧归属。
+     * 退出登录后（没有 token）保持原样，避免重新登录前误删本地记录。
+     */
     private fun ensureOwner(db: SQLiteDatabase, context: Context) {
-        val owner = context.getSharedPreferences(Api.PREFS, Context.MODE_PRIVATE)
-            .getString("last_username", "") ?: ""
+        if (Api.token(context).isEmpty()) return
+
+        val prefs = context.getSharedPreferences(Api.PREFS, Context.MODE_PRIVATE)
+        val lastUsername = prefs.getString("last_username", "").orEmpty()
+        val tokenUsername = AuthSession.username(context)
+        val userId = AuthSession.userId(context)
+        val desiredOwner = when {
+            userId.isNotEmpty() -> "id:$userId"
+            lastUsername.isNotEmpty() -> "user:$lastUsername"
+            tokenUsername.isNotEmpty() -> "user:$tokenUsername"
+            else -> return
+        }
         val current = db.query(
             "income_meta", arrayOf("value"), "key = ?", arrayOf("owner"),
             null, null, null
         ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
-        if (current == null) {
-            db.insertWithOnConflict(
-                "income_meta", null,
-                ContentValues().apply {
-                    put("key", "owner")
-                    put("value", owner)
-                },
-                SQLiteDatabase.CONFLICT_REPLACE
-            )
+
+        if (current.isNullOrEmpty()) {
+            setOwner(db, desiredOwner)
             return
         }
-        if (owner.isNotEmpty() && current != owner) {
+        if (current == desiredOwner) return
+
+        val sameLegacyUser =
+            current == lastUsername || current == tokenUsername ||
+                current == "user:$lastUsername" || current == "user:$tokenUsername"
+        if (!sameLegacyUser) {
             db.beginTransaction()
             try {
                 db.delete("income_records", null, null)
                 db.delete("income_sync", null, null)
-                db.insertWithOnConflict(
-                    "income_meta", null,
-                    ContentValues().apply {
-                        put("key", "owner")
-                        put("value", owner)
-                    },
-                    SQLiteDatabase.CONFLICT_REPLACE
-                )
                 db.setTransactionSuccessful()
             } finally {
                 db.endTransaction()
             }
         }
+        setOwner(db, desiredOwner)
+    }
+
+    private fun setOwner(db: SQLiteDatabase, owner: String) {
+        db.insertWithOnConflict(
+            "income_meta", null,
+            ContentValues().apply {
+                put("key", "owner")
+                put("value", owner)
+            },
+            SQLiteDatabase.CONFLICT_REPLACE
+        )
     }
 }
 
@@ -254,23 +271,6 @@ fun removeCachedIncome(context: Context, id: String) {
     if (id.isEmpty()) return
     try {
         IncomeDb.open(context).delete("income_records", "id = ?", arrayOf(id))
-    } catch (_: Exception) {
-        // 忽略
-    }
-}
-
-/** 清空本地收入缓存 */
-fun clearLocalIncome(context: Context) {
-    try {
-        val db = IncomeDb.open(context)
-        db.beginTransaction()
-        try {
-            db.delete("income_records", null, null)
-            db.delete("income_sync", null, null)
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
-        }
     } catch (_: Exception) {
         // 忽略
     }

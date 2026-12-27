@@ -396,6 +396,7 @@ private suspend fun attemptSignIn(activity: ComponentActivity, username: String,
                         .putString("last_username", username)
                         .putString("token", token)
                         .apply()
+                    AuthSession.reset()
                     null
                 }
             } else {

@@ -167,7 +167,6 @@ private suspend fun changeAccountPassword(
 internal fun AccountScreen(activity: ComponentActivity) {
     val context = LocalContext.current as ComponentActivity
     val scope = rememberCoroutineScope()
-    val prefs = remember { context.getSharedPreferences(Api.PREFS, android.content.Context.MODE_PRIVATE) }
     var token by remember { mutableStateOf(Api.token(context)) }
     var profile by remember { mutableStateOf<AccountProfile?>(null) }
     var loading by remember { mutableStateOf(token.isNotEmpty()) }
@@ -204,8 +203,7 @@ internal fun AccountScreen(activity: ComponentActivity) {
 
     fun logout() {
         showLogout = false
-        prefs.edit().remove("token").apply()
-        clearLocalIncome(context)
+        AuthSession.clearToken(context)
         token = ""
         val intent = Intent(context, MainActivity::class.java)
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
@@ -316,7 +314,7 @@ internal fun AccountScreen(activity: ComponentActivity) {
                         AccountMenuRow(
                             icon = { Icon(Icons.Filled.Logout, null, tint = Color(0xFFD64545)) },
                             title = "退出登录",
-                            subtitle = "退出后本地收入缓存会被清空",
+                            subtitle = "仅退出当前账号，本地数据会保留",
                             tint = Color(0xFFD64545),
                             onClick = { showLogout = true }
                         )
@@ -359,7 +357,7 @@ internal fun AccountScreen(activity: ComponentActivity) {
         AlertDialog(
             onDismissRequest = { showLogout = false },
             title = { Text("退出登录") },
-            text = { Text("确定要退出当前账号吗？本地收入缓存也会被清空。") },
+            text = { Text("确定要退出当前账号吗？本地记录会保留，下次登录同一账号可继续查看。") },
             confirmButton = {
                 TextButton(onClick = { logout() }) {
                     Text("退出", color = Color(0xFFD64545))

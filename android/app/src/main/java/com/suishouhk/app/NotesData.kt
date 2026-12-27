@@ -230,6 +230,9 @@ suspend fun uploadNoteImage(context: Context, uri: Uri): NoteUploadResult =
                 out.flush()
             }
             val code = conn.responseCode
+            if (code == 401) {
+                AuthSession.expire(context, token)
+            }
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
             val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
             val json = try {

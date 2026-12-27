@@ -1,7 +1,7 @@
 {
-  "versionCode": 48,
-  "versionName": "1.5.42",
-  "notes": "首页地铁卡：每条线每个方向改为显示连续两班车，并放大站名、线路徽章与班次字体；四线站自动加高卡片",
+  "versionCode": 49,
+  "versionName": "1.5.43",
+  "notes": "修复登录过期自动退出；退出登录不再清空本地收入缓存；缓存归属改用稳定用户ID并迁移旧数据；补全图片上传和启动校验的401处理",
   "url": "https://hongkongwork.duckdns.org/apk/suishouhk.apk",
-  "publishedAt": "2026-12-22T20:08:27"
+  "publishedAt": "2026-12-28T00:25:40"
 }

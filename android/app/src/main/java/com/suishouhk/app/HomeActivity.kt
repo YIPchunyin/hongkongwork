@@ -70,6 +70,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -122,6 +123,9 @@ class HomeActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (Api.token(this).isNotEmpty() && AuthSession.isTokenExpired(this)) {
+            AuthSession.expire(this)
+        }
         UpdateChecker.check(this, false)
     }
 }
@@ -132,6 +136,20 @@ private fun HomeRoot() {
     val focusManager = LocalFocusManager.current
     var tab by rememberSaveable { mutableStateOf(0) }
     val visitedPages = remember { mutableStateListOf(tab) }
+    val sessionExpired by AuthSession.expired.collectAsState()
+
+    LaunchedEffect(sessionExpired) {
+        if (!sessionExpired) return@LaunchedEffect
+        AuthSession.reset()
+        if (!activity.isFinishing) {
+            Toast.makeText(activity, "登录已过期，请重新登录", Toast.LENGTH_SHORT).show()
+            val intent = Intent(activity, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            }
+            activity.startActivity(intent)
+            activity.finish()
+        }
+    }
 
     fun selectTab(index: Int) {
         if (index !in visitedPages) visitedPages.add(index)
@@ -149,6 +167,19 @@ private fun HomeRoot() {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 if (!isIncomeYearCached(ctx, year)) {
                     syncIncomeYear(ctx, year)
+                }
+            }
+        }
+    }
+
+    // 服务端也可能提前让 token 失效；进入首页时做一次静默校验，收到 401 就自动回登录页
+    LaunchedEffect(Unit) {
+        val ctx = activity.applicationContext
+        if (Api.token(ctx).isNotEmpty()) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                try {
+                    Api.request(ctx, "GET", "/api/auth/me", null)
+                } catch (_: Exception) {
                 }
             }
         }
