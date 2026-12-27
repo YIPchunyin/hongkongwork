@@ -1,7 +1,7 @@
 {
-  "versionCode": 49,
-  "versionName": "1.5.43",
-  "notes": "修复登录过期自动退出；退出登录不再清空本地收入缓存；缓存归属改用稳定用户ID并迁移旧数据；补全图片上传和启动校验的401处理",
+  "versionCode": 50,
+  "versionName": "1.5.44",
+  "notes": "修复首页地铁卡底部班次被裁切（卡片按内容自适应高度、无班次只显示一次提示）；补货清单新增 A+/A- 字体大小切换按钮并记住设置",
   "url": "https://hongkongwork.duckdns.org/apk/suishouhk.apk",
-  "publishedAt": "2026-12-28T00:25:40"
+  "publishedAt": "2026-12-28T01:29:50"
 }

@@ -29,6 +29,7 @@ internal data class ParsedRestock(
 
 private const val RESTOCK_PREFS = "restock_prefs"
 private const val RESTOCK_KEY = "restock_lists_v1"
+private const val RESTOCK_LARGE_FONT_KEY = "restock_large_font"
 
 private val restockNumberPrefix = Regex("^\\s*(?:\\d+|[一二三四五六七八九十百]+)\\s*[.、．)）:：\\-]\\s*")
 private val restockBulletPrefix = Regex("^\\s*[-•·*]\\s*")
@@ -83,6 +84,19 @@ internal fun parseRestockText(raw: String): ParsedRestock {
     }
     val items = itemLines.map { stripRestockPrefix(it) }.filter { it.isNotEmpty() }
     return ParsedRestock(title, items)
+}
+
+internal fun loadRestockLargeFont(context: Context): Boolean =
+    context.applicationContext
+        .getSharedPreferences(RESTOCK_PREFS, Context.MODE_PRIVATE)
+        .getBoolean(RESTOCK_LARGE_FONT_KEY, false)
+
+internal fun saveRestockLargeFont(context: Context, large: Boolean) {
+    context.applicationContext
+        .getSharedPreferences(RESTOCK_PREFS, Context.MODE_PRIVATE)
+        .edit()
+        .putBoolean(RESTOCK_LARGE_FONT_KEY, large)
+        .apply()
 }
 
 internal fun loadRestockLists(context: Context): List<RestockList> {

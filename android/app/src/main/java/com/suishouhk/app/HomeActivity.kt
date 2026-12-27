@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -746,14 +747,15 @@ private fun HomeCardContainer(
     modifier: Modifier = Modifier,
     backgroundBrush: Brush? = null,
     borderColor: Color = WarmLine,
-    height: Dp = 160.dp,
+    height: Dp? = 160.dp,
+    minHeight: Dp = 0.dp,
     backgroundContent: @Composable BoxScope.() -> Unit = {},
     content: @Composable BoxScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(22.dp)
     val base = modifier
         .fillMaxWidth()
-        .height(height)
+        .then(if (height != null) Modifier.height(height) else Modifier.heightIn(min = minHeight))
         .shadow(
             elevation = 6.dp,
             shape = shape,
@@ -770,9 +772,15 @@ private fun HomeCardContainer(
     ) {
         backgroundContent()
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(14.dp),
+            modifier = if (height != null) {
+                Modifier
+                    .fillMaxSize()
+                    .padding(14.dp)
+            } else {
+                Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp)
+            },
             content = content
         )
     }
@@ -996,19 +1004,19 @@ private fun MtrCard(data: MtrUi?, loading: Boolean, onClick: () -> Unit) {
     )
     val onColor = style.onWall
     val lineInfos = data?.lineInfos.orEmpty()
-    val extraHeight = 40.dp * (lineInfos.size - 2).coerceAtLeast(0)
     HomeCardContainer(
         onClick = onClick,
         backgroundBrush = Brush.linearGradient(listOf(style.wall, style.wall)),
         borderColor = onColor.copy(alpha = 0.14f),
-        height = 160.dp + extraHeight,
+        height = null,
+        minHeight = 160.dp,
         backgroundContent = {
             Canvas(Modifier.matchParentSize()) {
                 drawMtrTileWall(style.wall, onColor)
             }
         }
     ) {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 MtrLogo()
                 Spacer(Modifier.width(10.dp))
@@ -1037,36 +1045,24 @@ private fun MtrCard(data: MtrUi?, loading: Boolean, onClick: () -> Unit) {
                 }
             }
             if (lineInfos.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    contentAlignment = Alignment.CenterStart
-                ) {
-                    Text(
-                        when {
-                            data == null && loading -> "加载中…"
-                            data == null -> "获取失败"
-                            else -> "暂无班次"
-                        },
-                        color = onColor.copy(alpha = 0.72f),
-                        fontSize = 14.sp
-                    )
-                }
+                Text(
+                    when {
+                        data == null && loading -> "加载中…"
+                        data == null -> "获取失败"
+                        else -> "暂无班次"
+                    },
+                    color = onColor.copy(alpha = 0.72f),
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(top = 10.dp, bottom = 6.dp)
+                )
             } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    contentAlignment = Alignment.CenterStart
+                Spacer(Modifier.height(6.dp))
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        lineInfos.forEach { line ->
-                            MtrHomeLineRow(line, onColor)
-                        }
+                    lineInfos.forEach { line ->
+                        MtrHomeLineRow(line, onColor)
                     }
                 }
             }
@@ -1113,17 +1109,28 @@ private fun MtrHomeDirectionRow(up: Boolean, trains: List<MtrTrain>, onColor: Co
             fontWeight = FontWeight.Medium
         )
         Spacer(Modifier.width(4.dp))
-        MtrHomeTrainCell(
-            train = trains.getOrNull(0),
-            onColor = onColor,
-            modifier = Modifier.weight(1f)
-        )
-        Spacer(Modifier.width(4.dp))
-        MtrHomeTrainCell(
-            train = trains.getOrNull(1),
-            onColor = onColor,
-            modifier = Modifier.weight(1f)
-        )
+        if (trains.isEmpty()) {
+            Text(
+                "暂无班次",
+                color = onColor.copy(alpha = 0.62f),
+                fontSize = 14.sp,
+                modifier = Modifier.weight(1f)
+            )
+        } else {
+            MtrHomeTrainCell(
+                train = trains[0],
+                onColor = onColor,
+                modifier = Modifier.weight(1f)
+            )
+            if (trains.size > 1) {
+                Spacer(Modifier.width(4.dp))
+                MtrHomeTrainCell(
+                    train = trains[1],
+                    onColor = onColor,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
     }
 }
 

@@ -355,6 +355,8 @@ private fun RestockDetail(
     var itemToDelete by remember { mutableStateOf<RestockItem?>(null) }
     var itemToEdit by remember { mutableStateOf<RestockItem?>(null) }
     var grouped by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    var largeFont by remember { mutableStateOf(loadRestockLargeFont(context)) }
 
     val done = list.items.count { it.status == RESTOCK_DONE }
     val crossed = list.items.count { it.status == RESTOCK_CROSSED }
@@ -456,6 +458,11 @@ private fun RestockDetail(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
+            RestockFontToggle(largeFont = largeFont) {
+                val next = !largeFont
+                largeFont = next
+                saveRestockLargeFont(context, next)
+            }
             RestockColumnToggle(columns = columns) { next ->
                 onUpdate(list.copy(columns = next))
             }
@@ -497,6 +504,7 @@ private fun RestockDetail(
                     restockItemRows(
                         sourceItems = doneItems,
                         columns = columns,
+                        largeFont = largeFont,
                         list = list,
                         keyPrefix = "done_",
                         onUpdate = onUpdate,
@@ -511,6 +519,7 @@ private fun RestockDetail(
                     restockItemRows(
                         sourceItems = pendingItems,
                         columns = columns,
+                        largeFont = largeFont,
                         list = list,
                         keyPrefix = "pending_",
                         onUpdate = onUpdate,
@@ -525,6 +534,7 @@ private fun RestockDetail(
                     restockItemRows(
                         sourceItems = crossedItems,
                         columns = columns,
+                        largeFont = largeFont,
                         list = list,
                         keyPrefix = "crossed_",
                         onUpdate = onUpdate,
@@ -536,6 +546,7 @@ private fun RestockDetail(
                 restockItemRows(
                     sourceItems = list.items,
                     columns = columns,
+                    largeFont = largeFont,
                     list = list,
                     keyPrefix = "all_",
                     onUpdate = onUpdate,
@@ -643,6 +654,33 @@ private fun RestockDetail(
 }
 
 @Composable
+private fun RestockFontToggle(
+    largeFont: Boolean,
+    onToggle: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(99.dp))
+            .background(if (largeFont) WarmInk else WarmSurface)
+            .border(
+                1.dp,
+                if (largeFont) WarmInk else WarmLine,
+                RoundedCornerShape(99.dp)
+            )
+            .pressClickable(onClick = onToggle)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            if (largeFont) "A-" else "A+",
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (largeFont) Color.White else WarmInk2
+        )
+    }
+}
+
+@Composable
 private fun RestockColumnToggle(
     columns: Int,
     onChange: (Int) -> Unit
@@ -678,6 +716,7 @@ private fun RestockColumnToggle(
 private fun LazyListScope.restockItemRows(
     sourceItems: List<RestockItem>,
     columns: Int,
+    largeFont: Boolean,
     list: RestockList,
     keyPrefix: String,
     onUpdate: (RestockList) -> Unit,
@@ -691,7 +730,8 @@ private fun LazyListScope.restockItemRows(
                 item = item,
                 onUpdate = onUpdate,
                 onEdit = onEdit,
-                onDelete = onDelete
+                onDelete = onDelete,
+                largeFont = largeFont
             )
         }
     } else {
@@ -713,6 +753,7 @@ private fun LazyListScope.restockItemRows(
                         onEdit = onEdit,
                         onDelete = onDelete,
                         compact = true,
+                        largeFont = largeFont,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
@@ -734,6 +775,7 @@ private fun RestockDetailItem(
     onEdit: (RestockItem) -> Unit,
     onDelete: (RestockItem) -> Unit,
     compact: Boolean = false,
+    largeFont: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val toggleCheck: () -> Unit = {
@@ -766,6 +808,7 @@ private fun RestockDetailItem(
             onToggleCross = toggleCross,
             onEdit = { onEdit(item) },
             onDelete = { onDelete(item) },
+            largeFont = largeFont,
             modifier = modifier
         )
     } else {
@@ -774,7 +817,8 @@ private fun RestockDetailItem(
             onToggleCheck = toggleCheck,
             onToggleCross = toggleCross,
             onEdit = { onEdit(item) },
-            onDelete = { onDelete(item) }
+            onDelete = { onDelete(item) },
+            largeFont = largeFont
         )
     }
 }
@@ -786,6 +830,7 @@ private fun RestockItemCompactRow(
     onToggleCross: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    largeFont: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val done = item.status == RESTOCK_DONE
@@ -846,15 +891,15 @@ private fun RestockItemCompactRow(
             Spacer(Modifier.width(6.dp))
             Text(
                 text = item.name,
-                fontSize = 12.sp,
-                lineHeight = 17.sp,
+                fontSize = if (largeFont) 15.sp else 12.sp,
+                lineHeight = if (largeFont) 21.sp else 17.sp,
                 color = when {
                     done -> Color(0xFF065F46)
                     crossed -> Color(0xFF9CA3AF)
                     else -> WarmInk
                 },
                 textDecoration = if (crossed) TextDecoration.LineThrough else null,
-                maxLines = 3,
+                maxLines = if (largeFont) 5 else 3,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
@@ -948,7 +993,8 @@ private fun RestockItemRow(
     onToggleCheck: () -> Unit,
     onToggleCross: () -> Unit,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    largeFont: Boolean = false
 ) {
     val done = item.status == RESTOCK_DONE
     val crossed = item.status == RESTOCK_CROSSED
@@ -1008,15 +1054,15 @@ private fun RestockItemRow(
         Spacer(Modifier.width(10.dp))
         Text(
             text = item.name,
-            fontSize = 13.sp,
-            lineHeight = 18.sp,
+            fontSize = if (largeFont) 17.sp else 13.sp,
+            lineHeight = if (largeFont) 23.sp else 18.sp,
             color = when {
                 done -> Color(0xFF065F46)
                 crossed -> Color(0xFF9CA3AF)
                 else -> WarmInk
             },
             textDecoration = if (crossed) TextDecoration.LineThrough else null,
-            maxLines = 4,
+            maxLines = if (largeFont) 6 else 4,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
