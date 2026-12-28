@@ -43,7 +43,8 @@ internal fun mtrEtaText(timeRaw: String, nowMillis: Long, fallbackTtnt: Int): St
     val arrival = parseMtrTimeMillis(timeRaw)
     if (arrival != null) {
         val diff = arrival - nowMillis
-        if (diff < -60_000L) return null
+        // 收车后港铁接口会返回次日的尾班车（超过 20 小时）；这种不是眼前班次，不显示。
+        if (diff < -60_000L || diff > 12L * 60 * 60 * 1000) return null
         if (diff <= 0L) return "即将"
         val minutes = (diff + 59_999L) / 60_000L
         return if (minutes > 60L) {

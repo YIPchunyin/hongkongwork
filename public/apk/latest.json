@@ -1,7 +1,7 @@
 {
-  "versionCode": 51,
-  "versionName": "1.5.45",
-  "notes": "修复港铁到站时间过期：按每班车 time 字段和服务器/设备当前时间重算 ETA，过滤已经离站的班次；首页和手动选站同步生效",
+  "versionCode": 52,
+  "versionName": "1.5.46",
+  "notes": "修复收车后显示次日尾班车：过滤超过12小时的远期班次，避免把明日01:06显示成今日过期时间",
   "url": "https://hongkongwork.duckdns.org/apk/suishouhk.apk",
-  "publishedAt": "2026-12-29T01:22:04"
+  "publishedAt": "2026-12-29T01:26:06"
 }
