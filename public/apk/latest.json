@@ -1,7 +1,7 @@
 {
-  "versionCode": 50,
-  "versionName": "1.5.44",
-  "notes": "修复首页地铁卡底部班次被裁切（卡片按内容自适应高度、无班次只显示一次提示）；补货清单新增 A+/A- 字体大小切换按钮并记住设置",
+  "versionCode": 51,
+  "versionName": "1.5.45",
+  "notes": "修复港铁到站时间过期：按每班车 time 字段和服务器/设备当前时间重算 ETA，过滤已经离站的班次；首页和手动选站同步生效",
   "url": "https://hongkongwork.duckdns.org/apk/suishouhk.apk",
-  "publishedAt": "2026-12-28T01:29:50"
+  "publishedAt": "2026-12-29T01:22:04"
 }

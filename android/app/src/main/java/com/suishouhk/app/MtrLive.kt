@@ -87,12 +87,13 @@ private fun fetchMtrLineSchedule(
         if (json.optInt("status", 0) != 1) return null
         val data = json.optJSONObject("data") ?: return null
         val stationData = data.optJSONObject("$lineCode-$stationCode") ?: return null
-        val up = parseMtrLiveTrains(stationData.optJSONArray("UP"))
-        val down = parseMtrLiveTrains(stationData.optJSONArray("DOWN"))
         val currTime = stationData.optString(
             "curr_time",
             json.optString("sys_time", "")
         )
+        val nowMillis = mtrReferenceNow(currTime)
+        val up = parseMtrLiveTrains(stationData.optJSONArray("UP"), nowMillis)
+        val down = parseMtrLiveTrains(stationData.optJSONArray("DOWN"), nowMillis)
         MtrLineSchedule(up = up, down = down, currTime = currTime)
     } catch (_: Exception) {
         null
@@ -101,7 +102,7 @@ private fun fetchMtrLineSchedule(
     }
 }
 
-private fun parseMtrLiveTrains(array: JSONArray?): List<MtrTrain> {
+private fun parseMtrLiveTrains(array: JSONArray?, nowMillis: Long): List<MtrTrain> {
     if (array == null) return emptyList()
     val result = mutableListOf<MtrTrain>()
     for (i in 0 until array.length()) {
@@ -109,11 +110,7 @@ private fun parseMtrLiveTrains(array: JSONArray?): List<MtrTrain> {
         val destCode = o.optString("dest", "").trim()
         val ttnt = o.optString("ttnt", "0").trim().toIntOrNull() ?: 0
         val time = o.optString("time", "")
-        val eta = when {
-            ttnt <= 0 -> "即将"
-            ttnt > 60 -> mtrTimePart(time)
-            else -> "${ttnt}分"
-        }
+        val eta = mtrEtaText(time, nowMillis, ttnt) ?: continue
         result += MtrTrain(
             dest = mtrStationDisplayName(destCode, destCode),
             destCode = destCode,

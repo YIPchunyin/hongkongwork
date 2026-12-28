@@ -326,18 +326,14 @@ suspend fun fetchWeather(context: Context, lat: Double, lng: Double): WeatherUi?
         }
     }
 
-private fun parseMtrTrains(arr: JSONArray?): List<MtrTrain> {
+private fun parseMtrTrains(arr: JSONArray?, nowMillis: Long): List<MtrTrain> {
     val list = mutableListOf<MtrTrain>()
     if (arr == null) return list
     for (i in 0 until arr.length()) {
         val o = arr.optJSONObject(i) ?: continue
         val ttnt = o.optInt("ttnt", 0)
         val time = o.optString("time", "")
-        val eta = when {
-            ttnt <= 0 -> "即将"
-            ttnt > 60 -> timePart(time)
-            else -> "${ttnt}分"
-        }
+        val eta = mtrEtaText(time, nowMillis, ttnt) ?: continue
         list.add(
             MtrTrain(
                 dest = o.optString("dest", ""),
@@ -357,6 +353,7 @@ suspend fun fetchMtr(context: Context, lat: Double, lng: Double): MtrUi? =
             if (!json.optBoolean("success")) return@withContext null
             val d = json.optJSONObject("data") ?: return@withContext null
             val station = d.optJSONObject("station") ?: return@withContext null
+            val nowMillis = mtrReferenceNow(d.optString("sysTime", ""))
             val distanceKm = d.optDouble("distanceKm", -1.0)
             val distance = when {
                 distanceKm < 0 -> ""
@@ -380,8 +377,8 @@ suspend fun fetchMtr(context: Context, lat: Double, lng: Double): MtrUi? =
             if (linesArr != null) {
                 for (i in 0 until linesArr.length()) {
                     val line = linesArr.optJSONObject(i) ?: continue
-                    val up = parseMtrTrains(line.optJSONArray("up"))
-                    val down = parseMtrTrains(line.optJSONArray("down"))
+                    val up = parseMtrTrains(line.optJSONArray("up"), nowMillis)
+                    val down = parseMtrTrains(line.optJSONArray("down"), nowMillis)
                     lineInfos.add(
                         MtrLineUi(
                             code = line.optString("line", ""),
