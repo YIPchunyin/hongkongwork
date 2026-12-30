@@ -52,6 +52,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Celebration
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.Description
@@ -103,6 +104,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import java.time.LocalDate
 import java.util.Calendar
 import java.util.Locale
 
@@ -398,6 +400,7 @@ private fun HomeScreen(activity: ComponentActivity, onOpenAccount: () -> Unit) {
     var showMtr by remember { mutableStateOf(false) }
     var showExchange by remember { mutableStateOf(false) }
     var showBus by remember { mutableStateOf(false) }
+    var showHolidays by remember { mutableStateOf(false) }
     var busFavorites by remember { mutableStateOf(loadBusFavorites(context)) }
 
     val permissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -558,22 +561,30 @@ private fun HomeScreen(activity: ComponentActivity, onOpenAccount: () -> Unit) {
                 MtrCard(mtr, loading) { showMtr = true }
             }
             Spacer(Modifier.height(12.dp))
-            RevealOnEnter(index = 4, modifier = Modifier.fillMaxWidth()) {
-                BusCard(busFavorites) { showBus = true }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                RevealOnEnter(index = 4, modifier = Modifier.weight(1f)) {
+                    HolidayCard { showHolidays = true }
+                }
+                RevealOnEnter(index = 5, modifier = Modifier.weight(1f)) {
+                    BusCard(busFavorites) { showBus = true }
+                }
             }
             Spacer(Modifier.height(12.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                RevealOnEnter(index = 5, modifier = Modifier.weight(1f)) {
+                RevealOnEnter(index = 6, modifier = Modifier.weight(1f)) {
                     HoloCard {
                         if (!openUrl(context, Api.BASE + "/holo")) {
                             Toast.makeText(context, "无法打开页面", Toast.LENGTH_SHORT).show()
                         }
                     }
                 }
-                RevealOnEnter(index = 6, modifier = Modifier.weight(1f)) {
+                RevealOnEnter(index = 7, modifier = Modifier.weight(1f)) {
                     WuyueCard {
                         if (!openUrl(context, Api.BASE + "/wuyue.html")) {
                             Toast.makeText(context, "无法打开页面", Toast.LENGTH_SHORT).show()
@@ -582,7 +593,7 @@ private fun HomeScreen(activity: ComponentActivity, onOpenAccount: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(18.dp))
-            RevealOnEnter(index = 7, modifier = Modifier.fillMaxWidth()) {
+            RevealOnEnter(index = 8, modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.Center
@@ -643,6 +654,9 @@ private fun HomeScreen(activity: ComponentActivity, onOpenAccount: () -> Unit) {
             },
             onDismiss = { showBus = false }
         )
+    }
+    if (showHolidays) {
+        PublicHolidayDetailPage(onDismiss = { showHolidays = false })
     }
 }
 
@@ -1166,6 +1180,81 @@ private fun MtrHomeTrainCell(
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold
             )
+        }
+    }
+}
+
+@Composable
+private fun HolidayCard(onClick: () -> Unit) {
+    val today = remember { LocalDate.now() }
+    val year = today.year
+    val holidays = remember(year) { HkPublicHolidays.holidaysForYear(year) }
+    val nextHoliday = remember(holidays, today) {
+        holidays.firstOrNull { !it.date.isBefore(today) }
+    }
+    HomeCardContainer(
+        onClick = onClick,
+        backgroundBrush = Brush.linearGradient(listOf(Color(0xFFFFF1F2), Color.White))
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                FeatureTile(
+                    Icons.Filled.Celebration,
+                    Color(0xFFFFE4E6),
+                    Color(0xFFE11D48)
+                )
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("$year 年", fontSize = 11.sp, color = WarmInk3, fontWeight = FontWeight.Medium)
+                    Text(
+                        "公众假期",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = WarmInk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    holidays.size.toString(),
+                    color = WarmInk,
+                    fontSize = 32.sp,
+                    fontWeight = FontWeight.Black
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    "个红日",
+                    color = WarmInk2,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+            }
+            Spacer(Modifier.height(1.dp))
+            Text(
+                if (nextHoliday != null) {
+                    "下一个：${nextHoliday.name} ${nextHoliday.date.monthValue}月${nextHoliday.date.dayOfMonth}日"
+                } else {
+                    "今年红日已过完"
+                },
+                color = WarmInk3,
+                fontSize = 10.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.weight(1f))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.weight(1f))
+                Text("查看今明两年", fontSize = 9.sp, color = WarmInk3)
+                Icon(
+                    Icons.Filled.ChevronRight,
+                    contentDescription = null,
+                    tint = WarmInk3,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
         }
     }
 }
