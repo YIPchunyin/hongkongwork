@@ -61,11 +61,13 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -82,6 +84,7 @@ import java.util.Locale
 
 private val DayCellHeight = 62.dp
 private val CalendarGap = 3.dp
+private val HolidayDateRed = Color(0xFFE53935)
 
 private data class DayBar(val company: String, val amount: Double)
 
@@ -731,7 +734,9 @@ private fun CalendarCard(
                             Spacer(Modifier.weight(1f).height(DayCellHeight))
                         } else {
                             val recs = byDay[dayNum] ?: emptyList()
-                            val isPast = LocalDate.of(year, month, dayNum).isBefore(today)
+                            val date = LocalDate.of(year, month, dayNum)
+                            val isPast = date.isBefore(today)
+                            val isHoliday = HkPublicHolidays.isPublicHoliday(date)
                             Box(Modifier.weight(1f)) {
                                 CalendarDayCell(
                                     day = dayNum,
@@ -739,6 +744,7 @@ private fun CalendarCard(
                                     maxTotal = maxTotal,
                                     showAmount = showAmount,
                                     isPast = isPast,
+                                    isHoliday = isHoliday,
                                     onClick = { if (dayTotals.containsKey(dayNum)) onDayClick(dayNum) }
                                 )
                             }
@@ -758,6 +764,7 @@ private fun CalendarDayCell(
     maxTotal: Double,
     showAmount: Boolean,
     isPast: Boolean,
+    isHoliday: Boolean,
     onClick: () -> Unit
 ) {
     val hasData = recs.isNotEmpty()
@@ -819,20 +826,45 @@ private fun CalendarDayCell(
                 modifier = Modifier.align(Alignment.Center).offset(y = 5.dp)
             )
         }
-        Text(
-            text = day.toString(),
-            color = if (hasData) Color(0xFF0F172A) else Color(0xFF94A3B8),
+        val dateText = day.toString()
+        val dateStyle = TextStyle(
             fontSize = if (hasData) 14.sp else 13.sp,
             fontWeight = FontWeight.Bold,
-            style = TextStyle(
-                shadow = if (hasData) Shadow(
-                    color = Color.White.copy(alpha = 0.9f),
-                    blurRadius = 4f,
-                    offset = Offset.Zero
-                ) else null
-            ),
-            modifier = Modifier.align(Alignment.TopStart).padding(start = 4.dp, top = 2.dp)
+            shadow = if (hasData && !isHoliday) Shadow(
+                color = Color.White.copy(alpha = 0.9f),
+                blurRadius = 4f,
+                offset = Offset.Zero
+            ) else null
         )
+        if (isHoliday) {
+            val strokeWidth = with(LocalDensity.current) { 1.4.dp.toPx() }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = 4.dp, top = 2.dp)
+            ) {
+                // 白色描边在下，红色字面在上
+                Text(
+                    text = dateText,
+                    color = Color.White,
+                    style = dateStyle.copy(
+                        drawStyle = Stroke(width = strokeWidth, join = StrokeJoin.Round)
+                    )
+                )
+                Text(
+                    text = dateText,
+                    color = HolidayDateRed,
+                    style = dateStyle
+                )
+            }
+        } else {
+            Text(
+                text = dateText,
+                color = if (hasData) Color(0xFF0F172A) else Color(0xFF94A3B8),
+                style = dateStyle,
+                modifier = Modifier.align(Alignment.TopStart).padding(start = 4.dp, top = 2.dp)
+            )
+        }
     }
 }
 
