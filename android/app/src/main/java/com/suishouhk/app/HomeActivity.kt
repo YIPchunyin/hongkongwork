@@ -1188,10 +1188,10 @@ private fun MtrHomeTrainCell(
 private fun HolidayCard(onClick: () -> Unit) {
     val today = remember { LocalDate.now() }
     val year = today.year
-    val holidays = remember(year) { HkPublicHolidays.holidaysForYear(year) }
-    val nextHoliday = remember(holidays, today) {
-        holidays.firstOrNull { !it.date.isBefore(today) }
+    val upcomingHolidays = remember(year, today) {
+        HkPublicHolidays.holidaysForYear(year).filter { !it.date.isBefore(today) }
     }
+    val nextHoliday = upcomingHolidays.firstOrNull()
     HomeCardContainer(
         onClick = onClick,
         backgroundBrush = Brush.linearGradient(listOf(Color(0xFFFFF1F2), Color.White))
@@ -1219,7 +1219,14 @@ private fun HolidayCard(onClick: () -> Unit) {
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
-                    holidays.size.toString(),
+                    "剩余",
+                    color = WarmInk3,
+                    fontSize = 10.sp,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    upcomingHolidays.size.toString(),
                     color = WarmInk,
                     fontSize = 32.sp,
                     fontWeight = FontWeight.Black

@@ -48,6 +48,14 @@ internal fun PublicHolidayDetailPage(
     val nextHolidayDate = remember(today) {
         HkPublicHolidays.nextHoliday(today)?.date
     }
+    val currentHolidays = remember(today) {
+        HkPublicHolidays.holidaysForYear(currentYear)
+            .filter { !it.date.isBefore(today) }
+    }
+    val nextYearHolidays = remember(today) {
+        HkPublicHolidays.holidaysForYear(currentYear + 1)
+            .filter { !it.date.isBefore(today) }
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -104,14 +112,16 @@ internal fun PublicHolidayDetailPage(
                     HolidayYearSection(
                         year = currentYear,
                         label = "今年",
-                        holidays = HkPublicHolidays.holidaysForYear(currentYear),
-                        nextHolidayDate = nextHolidayDate
+                        holidays = currentHolidays,
+                        nextHolidayDate = nextHolidayDate,
+                        remainingLabel = true,
+                        emptyText = "今年红日已过完"
                     )
                     Spacer(Modifier.height(18.dp))
                     HolidayYearSection(
                         year = currentYear + 1,
                         label = "明年",
-                        holidays = HkPublicHolidays.holidaysForYear(currentYear + 1),
+                        holidays = nextYearHolidays,
                         nextHolidayDate = nextHolidayDate
                     )
                     Spacer(Modifier.height(14.dp))
@@ -132,7 +142,9 @@ private fun HolidayYearSection(
     year: Int,
     label: String,
     holidays: List<HkPublicHoliday>,
-    nextHolidayDate: LocalDate?
+    nextHolidayDate: LocalDate?,
+    remainingLabel: Boolean = false,
+    emptyText: String = "暂无假期数据"
 ) {
     Row(
         modifier = Modifier
@@ -159,7 +171,7 @@ private fun HolidayYearSection(
         )
         Spacer(Modifier.weight(1f))
         Text(
-            "${holidays.size} 天",
+            if (remainingLabel) "剩余 ${holidays.size} 天" else "${holidays.size} 天",
             fontSize = 11.sp,
             color = WarmInk3
         )
@@ -173,7 +185,7 @@ private fun HolidayYearSection(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
-                "暂无假期数据",
+                emptyText,
                 fontSize = 12.sp,
                 color = WarmInk3,
                 modifier = Modifier.padding(16.dp)

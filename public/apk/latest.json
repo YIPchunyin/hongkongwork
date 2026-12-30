@@ -1,7 +1,7 @@
 {
-  "versionCode": 55,
-  "versionName": "1.5.49",
-  "notes": "首页新增公众假期小卡片，打开显示今年及明年红日与假期名称",
+  "versionCode": 56,
+  "versionName": "1.5.50",
+  "notes": "首页假期卡片只显示剩余红日，详情隐藏已过去的红日",
   "url": "https://hongkongwork.duckdns.org/apk/suishouhk.apk",
-  "publishedAt": "2026-12-30T17:02:09"
+  "publishedAt": "2026-12-30T17:06:13"
 }
